@@ -47,6 +47,7 @@
       border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
       touch-action: manipulation; min-width: 0;
     }
+    button:active { transform: scale(0.97); }
     button.primary { background: var(--accent); border-color: var(--accent); color: #051522; font-weight: 800; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -73,7 +74,7 @@
     .side.r { align-items: flex-end; }
     .row { display: flex; align-items: center; gap: 5px; width: 100%; font-size: 10px; font-weight: 700; }
     .bar { flex: 1; height: 9px; background: #060b13; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-    .hp { height: 100%; width: 100%; background: linear-gradient(90deg, var(--ok), #86efac); }
+    .hp { height: 100%; width: 100%; background: linear-gradient(90deg, var(--ok), #86efac); transition: width 0.08s linear; }
     .hp.ai { background: linear-gradient(90deg, var(--bad), #fca5a5); }
     .grd { height: 5px; width: 100%; background: #38bdf8; }
     .pwr { height: 6px; width: 0%; background: linear-gradient(90deg, var(--sp1), var(--sp2), var(--sp3)); }
@@ -91,17 +92,22 @@
     .tab.ko { opacity: 0.35; text-decoration: line-through; }
 
     .stage {
-      position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 235px; max-height: 410px;
+      position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 250px; max-height: 420px;
       background: #070d17; border: 1px solid var(--border); border-radius: 15px; overflow: hidden;
     }
     #threeMount { width: 100%; height: 100%; }
     .callout {
       position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-      background: rgba(8,14,26,0.78); border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(8,14,26,0.85); border: 1px solid rgba(253,224,71,0.45);
       padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 800;
-      color: #fde68a; pointer-events: none; opacity: 0; transition: opacity 0.15s ease;
+      color: #fde047; pointer-events: none; opacity: 0; transition: opacity 0.14s ease; white-space: nowrap;
     }
     .callout.show { opacity: 1; }
+    .dmg-pop {
+      position: absolute; right: 14px; top: 12px;
+      font-size: 13px; font-weight: 900; color: #fca5a5;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.8); pointer-events: none;
+    }
 
     .deck {
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 8px;
@@ -111,9 +117,9 @@
     .pad { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
     .g4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px; }
     .g3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
-    .sp1.ready { border-color: var(--sp1); color: #bae6fd; }
-    .sp2.ready { border-color: var(--sp2); color: #e9d5ff; }
-    .sp3.ready { border-color: var(--sp3); color: #fed7aa; }
+    .sp1.ready { border-color: var(--sp1); color: #bae6fd; box-shadow: 0 0 8px rgba(56,189,248,0.35); }
+    .sp2.ready { border-color: var(--sp2); color: #e9d5ff; box-shadow: 0 0 8px rgba(168,85,247,0.35); }
+    .sp3.ready { border-color: var(--sp3); color: #fed7aa; box-shadow: 0 0 10px rgba(249,115,22,0.45); }
     .hint { font-size: 10px; color: var(--muted); text-align: center; }
 
     @media (max-width: 640px) { .deck { grid-template-columns: 1fr; } }
@@ -178,6 +184,7 @@
       <div class="stage">
         <div id="threeMount"></div>
         <div id="callout" class="callout"></div>
+        <div id="dmgPop" class="dmg-pop"></div>
       </div>
 
       <div class="deck">
@@ -223,39 +230,39 @@
       const ROSTER = [
         {
           id: "pyro", name: "Ember-Shinobi", ref: "Scorch-inspired", weapon: "Inferno Kunai-Blade",
-          color: 0xdc2626, accent: 0xf97316, hp: 110, speed: 5.4, reach: 2.2, pitch: 0.85,
+          color: 0xdc2626, accent: 0xf97316, hp: 110, speed: 5.8, reach: 2.6, pitch: 0.88,
           trick: "Flame dash on Hit 2", lineTag: "Ember enters!", lineSp: "Scorch strike!"
         },
         {
           id: "cryo", name: "Glacier-Warden", ref: "Sub-Zero-inspired", weapon: "Rime Glaive",
-          color: 0x0284c7, accent: 0x7dd3fc, hp: 118, speed: 4.9, reach: 2.5, pitch: 0.78,
-          trick: "Frost slide sweep on Low Kick", lineTag: "Winter tags in!", lineSp: "Absolute rime!"
+          color: 0x0284c7, accent: 0x7dd3fc, hp: 118, speed: 5.2, reach: 2.9, pitch: 0.8,
+          trick: "Frost sweep on Low Kick", lineTag: "Winter tags in!", lineSp: "Absolute rime!"
         },
         {
           id: "monk", name: "Lotus-Striker", ref: "Liu Kang-inspired", weapon: "Twin Dragon Tonfas",
-          color: 0xe11d48, accent: 0xfde047, hp: 108, speed: 5.7, reach: 2.0, pitch: 1.15,
-          trick: "Rapid double-palm on Hit 1", lineTag: "Dragon on deck!", lineSp: "Twin roar!"
+          color: 0xe11d48, accent: 0xfde047, hp: 108, speed: 6.1, reach: 2.4, pitch: 1.15,
+          trick: "Rapid hand combo", lineTag: "Dragon on deck!", lineSp: "Twin roar!"
         },
         {
           id: "sula", name: "Sula-Vanguard", ref: "Mythic lance-bearer", weapon: "Bronze Sula Lance",
-          color: 0xb45309, accent: 0xfbbf24, hp: 125, speed: 4.7, reach: 2.9, pitch: 0.92,
+          color: 0xb45309, accent: 0xfbbf24, hp: 125, speed: 5.0, reach: 3.3, pitch: 0.94,
           trick: "Long thrust reach", lineTag: "Vanguard ready!", lineSp: "Piercing arc!"
         },
         {
           id: "rink", name: "Rink-Enforcer", ref: "Sports bruiser", weapon: "Carbon Hockey Stick",
-          color: 0x475569, accent: 0x38bdf8, hp: 130, speed: 4.5, reach: 2.4, pitch: 0.72,
+          color: 0x475569, accent: 0x38bdf8, hp: 130, speed: 4.8, reach: 2.8, pitch: 0.74,
           trick: "Heavy slap knockback", lineTag: "Enforcer in!", lineSp: "Slap shot!"
         },
         {
           id: "pitch", name: "Pitch-Ace", ref: "Sports striker", weapon: "Strike Orb",
-          color: 0x16a34a, accent: 0xffffff, hp: 105, speed: 5.9, reach: 2.3, pitch: 1.25,
-          trick: "Bouncing orb on Weapon hit", lineTag: "Ace subbed in!", lineSp: "Top bins!"
+          color: 0x16a34a, accent: 0xffffff, hp: 105, speed: 6.2, reach: 2.7, pitch: 1.25,
+          trick: "Orb shot on Weapon hit", lineTag: "Ace subbed in!", lineSp: "Top bins!"
         }
       ];
 
       /* ---------------- Voice + Synth Audio ---------------- */
       const AudioSys = (function () {
-        let ctx = null, enabled = true, bgmId = null, step = 0;
+        let ctx = null, enabled = true, bgmId = null, step = 0, lastSpeakAt = 0;
 
         function ac() {
           if (!enabled) return null;
@@ -284,12 +291,14 @@
           toggle() { enabled = !enabled; if (!enabled) this.stopBgm(); return enabled; },
           speak(text, pitch = 1.0) {
             if (!enabled) return;
+            const now = performance.now();
+            if (now - lastSpeakAt < 1200) return;
+            lastSpeakAt = now;
             try {
               if ("speechSynthesis" in window) {
-                window.speechSynthesis.cancel();
                 const u = new SpeechSynthesisUtterance(text);
                 u.pitch = Math.max(0.5, Math.min(1.6, pitch));
-                u.rate = 1.08;
+                u.rate = 1.1;
                 u.volume = 0.85;
                 window.speechSynthesis.speak(u);
               }
@@ -309,7 +318,7 @@
             bgmId = setInterval(() => {
               if (!enabled) return;
               const b = bass[(step++) % bass.length];
-              tone(b, b, 0.18, "sawtooth", 0.028);
+              tone(b, b, 0.18, "sawtooth", 0.026);
             }, 260);
           },
           stopBgm() { clearInterval(bgmId); bgmId = null; }
@@ -320,33 +329,38 @@
       const mount = document.getElementById("threeMount");
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.shadowMap.enabled = true;
       mount.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x09111f);
-      scene.fog = new THREE.FogExp2(0x09111f, 0.032);
+      scene.background = new THREE.Color(0x091324);
+      scene.fog = new THREE.FogExp2(0x091324, 0.022);
 
-      const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 80);
-      camera.position.set(0, 3.2, 11.5);
-      camera.lookAt(0, 1.5, 0);
+      // Pulled back & elevated so full fighters + floor + bench fit cleanly on iPhone Safari
+      const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 100);
+      camera.position.set(0, 3.8, 17.5);
+      camera.lookAt(0, 1.8, 0);
 
-      scene.add(new THREE.AmbientLight(0x94a3b8, 0.9));
+      scene.add(new THREE.AmbientLight(0xb8d0eb, 1.15));
       const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
-      dirLight.position.set(5, 11, 7);
-      dirLight.castShadow = true;
+      dirLight.position.set(4, 12, 10);
       scene.add(dirLight);
-      const rim = new THREE.PointLight(0x38bdf8, 2.2, 24);
-      rim.position.set(-5, 4, -3);
+      const rim = new THREE.PointLight(0x38bdf8, 2.4, 30);
+      rim.position.set(-6, 5, -2);
       scene.add(rim);
 
       const floor = new THREE.Mesh(
-        new THREE.BoxGeometry(20, 0.6, 7),
-        new THREE.MeshStandardMaterial({ color: 0x16243b, roughness: 0.65, metalness: 0.25 })
+        new THREE.BoxGeometry(24, 0.6, 8),
+        new THREE.MeshStandardMaterial({ color: 0x182b47, roughness: 0.6, metalness: 0.2 })
       );
       floor.position.set(0, -0.3, 0);
-      floor.receiveShadow = true;
       scene.add(floor);
+
+      const arenaLine = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 0.06, 0.25),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      arenaLine.position.set(0, 0.02, 1.8);
+      scene.add(arenaLine);
 
       function resizeThree() {
         const w = mount.clientWidth || 640;
@@ -361,16 +375,16 @@
       function buildFighterMesh(tpl, isAi) {
         const root = new THREE.Group();
         const bodyMat = new THREE.MeshStandardMaterial({ color: tpl.color, roughness: 0.45 });
-        const accMat = new THREE.MeshStandardMaterial({ color: tpl.accent, emissive: tpl.accent, emissiveIntensity: 0.25 });
+        const accMat = new THREE.MeshStandardMaterial({ color: tpl.accent, emissive: tpl.accent, emissiveIntensity: 0.3 });
         const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.6 });
 
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.35, 0.55), bodyMat);
-        torso.position.y = 1.65; torso.castShadow = true; root.add(torso);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.55), bodyMat);
+        torso.position.y = 1.65; root.add(torso);
 
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), skinMat);
-        head.position.y = 2.68; head.castShadow = true; root.add(head);
+        head.position.y = 2.68; root.add(head);
 
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.45), accMat);
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.46), accMat);
         visor.position.set(0, 2.74, 0.16); root.add(visor);
 
         const armPivot = new THREE.Group();
@@ -379,10 +393,10 @@
         arm.position.y = -0.38; armPivot.add(arm);
 
         const weapon = new THREE.Mesh(
-          tpl.id === "sula" ? new THREE.CylinderGeometry(0.05, 0.05, 2.7, 8) : new THREE.BoxGeometry(0.22, 1.5, 0.22),
+          tpl.id === "sula" ? new THREE.CylinderGeometry(0.06, 0.06, 2.8, 8) : new THREE.BoxGeometry(0.24, 1.55, 0.24),
           accMat
         );
-        weapon.position.set(0, -0.95, 0.2);
+        weapon.position.set(0, -0.95, 0.25);
         weapon.rotation.x = Math.PI * 0.35;
         armPivot.add(weapon);
         root.add(armPivot);
@@ -393,35 +407,42 @@
         legR.position.set(0.24, 0.52, 0); root.add(legR);
 
         const shield = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.15, 1.15, 0.12, 20, 1, true),
-          new THREE.MeshBasicMaterial({ color: isAi ? 0xef4444 : 0x38bdf8, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+          new THREE.RingGeometry(0.95, 1.25, 24),
+          new THREE.MeshBasicMaterial({ color: isAi ? 0xef4444 : 0x38bdf8, side: THREE.DoubleSide })
         );
-        shield.rotation.x = Math.PI / 2;
-        shield.position.set(0, 1.65, 0.65);
+        shield.position.set(0, 1.65, 0.85);
         shield.visible = false;
         root.add(shield);
 
+        const hitFlash = new THREE.Mesh(
+          new THREE.SphereGeometry(1.35, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.45 })
+        );
+        hitFlash.position.set(0, 1.7, 0);
+        hitFlash.visible = false;
+        root.add(hitFlash);
+
         scene.add(root);
-        return { root, armPivot, legR, shield };
+        return { root, armPivot, legR, shield, hitFlash };
       }
 
       const projectiles3d = [];
       function spawnOrb3d(side, x, dir, tier, color) {
-        const radius = tier === 3 ? 0.95 : tier === 2 ? 0.62 : 0.38;
+        const radius = tier === 3 ? 1.05 : tier === 2 ? 0.72 : 0.45;
         const mesh = new THREE.Mesh(
           new THREE.SphereGeometry(radius, 14, 14),
           new THREE.MeshBasicMaterial({ color })
         );
-        mesh.position.set(x + dir * 1.1, 1.65, 0);
+        mesh.position.set(x + dir * 1.3, 1.75, 0);
         scene.add(mesh);
-        projectiles3d.push({ side, mesh, vx: dir * (7.5 + tier * 2.2), tier, radius, life: 1.8 });
+        projectiles3d.push({ side, mesh, vx: dir * (8.5 + tier * 2.2), tier, radius, life: 2.0 });
       }
 
       /* ---------------- Game State ---------------- */
       let selectedIds = [];
       let match = null;
       const keys = {}, ctl = {};
-      let rafId = null, lastTs = 0, calloutTimer = 0;
+      let rafId = null, lastTs = 0, calloutTimer = 0, dmgTimer = 0;
 
       const draftScreen = document.getElementById("draftScreen");
       const matchScreen = document.getElementById("matchScreen");
@@ -434,6 +455,12 @@
         el.textContent = msg;
         el.classList.add("show");
         calloutTimer = 1.1;
+      }
+
+      function showDmg(text) {
+        const el = document.getElementById("dmgPop");
+        el.textContent = text;
+        dmgTimer = 0.7;
       }
 
       function renderDraft() {
@@ -463,7 +490,7 @@
       function makeFighter(tpl, side) {
         return {
           ...tpl, side, hp: tpl.hp, maxHp: tpl.hp, guard: 100, ko: false,
-          x: side === "p" ? -3.4 : 3.4, y: 0, vx: 0, vy: 0,
+          x: side === "p" ? -3.6 : 3.6, y: 0, vx: 0, vy: 0,
           facing: side === "p" ? 1 : -1,
           blocking: false, crouching: false,
           atkTimer: 0, atkKind: null, hitDone: false, hurtTimer: 0,
@@ -489,7 +516,7 @@
         match = {
           round: roundNum, pWins, aiWins, timeLeft: 60,
           pTeam, aiTeam, pActive: 0, aiActive: 0,
-          aiThink: 0.35, ended: false
+          aiThink: 0.45, ended: false
         };
         endOverlay.classList.add("hidden");
         AudioSys.startBgm();
@@ -507,7 +534,7 @@
         const cur = side === "p" ? match.pActive : match.aiActive;
         if (idx === cur || !team[idx] || team[idx].ko) return;
         const prev = team[cur], next = team[idx];
-        next.x = prev.x; next.y = 1.2; next.vy = -2;
+        next.x = prev.x; next.y = 1.4; next.vy = -2;
         if (side === "p") match.pActive = idx; else match.aiActive = idx;
         AudioSys.speak(next.lineTag, next.pitch);
         showCallout(`${next.name} TAGS IN!`);
@@ -541,48 +568,50 @@
         if (act === "h1" || act === "h2" || act === "l1" || act === "l2") {
           if (f.atkTimer > 0) return;
           f.atkKind = act;
-          f.atkTimer = act === "h2" || act === "l2" ? 0.34 : 0.22;
+          f.atkTimer = act === "h2" || act === "l2" ? 0.34 : 0.24;
           f.hitDone = false;
-          f.vx = f.facing * (act === "h2" ? 5.2 : 3.2);
+          f.vx = f.facing * (act === "h2" ? 6.2 : 3.8);
           if (act === "h2" && f.id === "pitch") spawnOrb3d(side, f.x, f.facing, 0, 0x22c55e);
         } else if (act === "sp1" && f.pwrClock >= 5) {
           f.pwrClock -= 5;
           f.atkKind = "sp1"; f.atkTimer = 0.42;
           AudioSys.special(1); AudioSys.speak(f.lineSp, f.pitch);
-          showCallout(`${f.name}: SPECIAL 1 (20%)`);
+          showCallout(`${f.name}: SPECIAL 1 (-20%)`);
           spawnOrb3d(side, f.x, f.facing, 1, 0x38bdf8);
         } else if (act === "sp2" && f.pwrClock >= 10) {
           f.pwrClock -= 10;
           f.atkKind = "sp2"; f.atkTimer = 0.48;
           AudioSys.special(2); AudioSys.speak(f.lineSp, f.pitch);
-          showCallout(`${f.name}: SPECIAL 2 (40%)`);
+          showCallout(`${f.name}: SPECIAL 2 (-40%)`);
           spawnOrb3d(side, f.x, f.facing, 2, 0xa855f7);
         } else if (act === "sp3" && f.pwrClock >= 15) {
           f.pwrClock -= 15;
           f.atkKind = "sp3"; f.atkTimer = 0.56;
-          AudioSys.special(3); AudioSys.speak(`${f.lineSp}!`, f.pitch);
-          showCallout(`${f.name}: SPECIAL 3 (70%)`);
+          AudioSys.special(3); AudioSys.speak(f.lineSp, f.pitch);
+          showCallout(`${f.name}: SPECIAL 3 (-70%)`);
           spawnOrb3d(side, f.x, f.facing, 3, 0xf97316);
         }
       }
 
       function applyDamage(atk, def, dmg, isLeg, tier) {
-        // Block reduces 0% blood (0 HP damage), only drains guard meter slightly
+        // Block reduces 0% HP (0 blood)
         if (def.blocking && !isLeg && tier === 0) {
           def.guard = Math.max(0, def.guard - 14);
           def.vx = atk.facing * 2.8;
           AudioSys.block();
-          showCallout("BLOCKED (0 DMG)");
+          showDmg("BLOCK 0");
           return;
         }
-        def.hp = Math.max(0, def.hp - dmg);
-        def.hurtTimer = 0.25;
+        const rounded = Math.max(1, Math.round(dmg));
+        def.hp = Math.max(0, def.hp - rounded);
+        def.hurtTimer = 0.28;
         def.vx = atk.facing * (tier === 3 ? 9.5 : tier > 0 ? 6.5 : 4.2);
         AudioSys.hit(tier > 0 || isLeg);
+        showDmg(`-${rounded}`);
 
         if (def.hp <= 0 && !def.ko) {
           def.ko = true;
-          AudioSys.speak("Knockout!", 0.7);
+          AudioSys.speak("Knockout!", 0.72);
           const team = def.side === "p" ? match.pTeam : match.aiTeam;
           const next = team.findIndex((t) => !t.ko);
           if (next !== -1) {
@@ -594,13 +623,13 @@
 
       function step(dt) {
         if (calloutTimer > 0 && (calloutTimer -= dt) <= 0) document.getElementById("callout").classList.remove("show");
+        if (dmgTimer > 0 && (dmgTimer -= dt) <= 0) document.getElementById("dmgPop").textContent = "";
         if (!match || match.ended) return;
 
         match.timeLeft = Math.max(0, match.timeLeft - dt);
         const p = match.pTeam[match.pActive], ai = match.aiTeam[match.aiActive];
         if (!p || !ai) return;
 
-        // Player input
         const b = Boolean(keys["KeyB"] || ctl.block);
         p.blocking = b && p.y <= 0.05 && p.guard > 0;
         p.crouching = Boolean((keys["ArrowDown"] || ctl.down) && !p.blocking);
@@ -611,19 +640,18 @@
         }
         p.facing = ai.x < p.x ? -1 : 1;
 
-        // AI input
         ai.facing = p.x < ai.x ? -1 : 1;
         ai.blocking = false;
         const dist = Math.abs(p.x - ai.x);
-        if (dist > ai.reach * 0.9 && ai.hurtTimer <= 0) ai.vx = ai.facing * ai.speed * 0.7;
+        if (dist > ai.reach * 0.85 && ai.hurtTimer <= 0) ai.vx = ai.facing * ai.speed * 0.72;
         else if ((match.aiThink -= dt) <= 0) {
-          match.aiThink = 0.42 + Math.random() * 0.45;
+          match.aiThink = 0.48 + Math.random() * 0.48;
           if (ai.pwrClock >= 15) doAction("ai", "sp3");
           else if (ai.pwrClock >= 10) doAction("ai", "sp2");
           else if (ai.pwrClock >= 5) doAction("ai", "sp1");
           else {
             const r = Math.random();
-            if (r < 0.22) ai.blocking = true;
+            if (r < 0.2) ai.blocking = true;
             else if (r < 0.48) doAction("ai", "h1");
             else if (r < 0.74) doAction("ai", "h2");
             else if (r < 0.88) doAction("ai", "l1");
@@ -635,9 +663,10 @@
           const isActive = (f.side === "p" && idx === match.pActive) || (f.side === "ai" && idx === match.aiActive);
           if (!isActive) {
             const slot = f.side === "p" ? idx : idx - 3;
-            f.meshObj.root.position.set(f.side === "p" ? -7.2 - slot * 0.6 : 7.2 + slot * 0.6, 0, -2.2);
-            f.meshObj.root.scale.setScalar(0.65);
+            f.meshObj.root.position.set(f.side === "p" ? -8.4 - slot * 1.3 : 8.4 + slot * 1.3, 0, -2.5);
+            f.meshObj.root.scale.setScalar(0.62);
             f.meshObj.shield.visible = false;
+            f.meshObj.hitFlash.visible = false;
             return;
           }
           f.vy -= 28 * dt;
@@ -645,7 +674,7 @@
           f.x += f.vx * dt;
           f.vx *= Math.pow(0.02, dt);
           if (f.y < 0) { f.y = 0; f.vy = 0; }
-          f.x = Math.max(-7.8, Math.min(7.8, f.x));
+          f.x = Math.max(-7.6, Math.min(7.6, f.x));
           if (!f.ko) {
             f.pwrClock = Math.min(15, f.pwrClock + dt);
             f.guard = Math.min(100, f.guard + (f.blocking ? -6 : 18) * dt);
@@ -659,16 +688,16 @@
           m.root.rotation.y = f.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
           m.root.rotation.z = f.ko ? -1.4 : f.hurtTimer > 0 ? -0.25 : 0;
           m.root.scale.y = f.crouching ? 0.68 : 1;
-          m.armPivot.rotation.x = f.atkTimer > 0 ? -1.4 : -0.2;
-          m.legR.rotation.x = f.atkTimer > 0 && (f.atkKind === "l1" || f.atkKind === "l2") ? -1.35 : 0;
+          m.armPivot.rotation.x = f.atkTimer > 0 ? -1.5 : -0.2;
+          m.legR.rotation.x = f.atkTimer > 0 && (f.atkKind === "l1" || f.atkKind === "l2") ? -1.4 : 0;
           m.shield.visible = f.blocking;
+          m.hitFlash.visible = f.hurtTimer > 0.08;
         });
 
-        // Melee check
         const checkMelee = (atk, def) => {
           if (!atk || !def || atk.ko || def.ko || atk.atkTimer <= 0 || atk.hitDone) return;
           if (atk.atkKind && atk.atkKind.startsWith("sp")) return;
-          if (Math.abs(def.x - atk.x) < atk.reach && Math.abs(def.y - atk.y) < 1.2) {
+          if (Math.abs(def.x - atk.x) < atk.reach && Math.abs(def.y - atk.y) < 1.3) {
             atk.hitDone = true;
             const isLeg = atk.atkKind === "l1" || atk.atkKind === "l2";
             const dmg = atk.atkKind === "h2" ? 16 : isLeg ? 12 : 9;
@@ -677,24 +706,22 @@
         };
         checkMelee(p, ai); checkMelee(ai, p);
 
-        // Projectiles (Special 1 = 20%, Special 2 = 40%, Special 3 = 70% of target maxHp)
         for (let i = projectiles3d.length - 1; i >= 0; i--) {
           const pr = projectiles3d[i];
           pr.mesh.position.x += pr.vx * dt;
           pr.life -= dt;
           const target = pr.side === "p" ? ai : p;
           const src = pr.side === "p" ? p : ai;
-          if (target && !target.ko && Math.abs(pr.mesh.position.x - target.x) < pr.radius + 0.75) {
+          if (target && !target.ko && Math.abs(pr.mesh.position.x - target.x) < pr.radius + 0.9) {
             const pct = pr.tier === 3 ? 0.70 : pr.tier === 2 ? 0.40 : pr.tier === 1 ? 0.20 : 0.14;
             applyDamage(src, target, target.maxHp * pct, false, pr.tier);
             scene.remove(pr.mesh); projectiles3d.splice(i, 1); continue;
           }
-          if (pr.life <= 0 || Math.abs(pr.mesh.position.x) > 12) {
+          if (pr.life <= 0 || Math.abs(pr.mesh.position.x) > 13) {
             scene.remove(pr.mesh); projectiles3d.splice(i, 1);
           }
         }
 
-        // HUD sync
         document.getElementById("pName").textContent = p.name.split("-")[0];
         document.getElementById("pHp").style.width = `${(p.hp / p.maxHp) * 100}%`;
         document.getElementById("pHpN").textContent = String(Math.ceil(p.hp));
