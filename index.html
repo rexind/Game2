@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Weapon Tag" />
+  <title>Weapon Tag</title>
+  <style>
+    :root {
+      --bg: #080d16;
+      --panel: #111b2b;
+      --panel-2: #18263d;
+      --border: #2a3e5e;
+      --text: #f3f7fc;
+      --muted: #97aec9;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --gold: #f59e0b;
+      --bad: #ef4444;
+      --p1: #38bdf8;
+      --p2: #a855f7;
+      --p3: #f97316;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #13253e 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      padding: 10px 10px calc(18px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+    }
+    .app { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 10px; }
+    .hidden { display: none !important; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+    }
+    h1 { margin: 0; font-size: 18px; font-weight: 800; }
+    .tag { font-size: 12px; color: var(--muted); }
+
+    /* Draft Screen */
+    .draft-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .roster-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px;
+    }
+    .fighter-pick {
+      background: var(--panel-2); border: 2px solid var(--border); border-radius: 14px; padding: 12px;
+      display: flex; flex-direction: column; gap: 6px; cursor: pointer; text-align: left; color: var(--text);
+    }
+    .fighter-pick.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+    .fighter-pick .top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 15px; }
+    .fighter-pick .weapon { font-size: 12px; color: var(--gold); font-weight: 700; }
+    .fighter-pick .meta { font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+    .draft-footer {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+      touch-action: manipulation;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #051522; font-weight: 800; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Arena HUD */
+    .hud-top {
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;
+    }
+    .side-hud { display: flex; flex-direction: column; gap: 5px; }
+    .side-hud.right { align-items: flex-end; }
+    .bar-row { display: flex; align-items: center; gap: 6px; width: 100%; font-size: 11px; font-weight: 700; }
+    .bar { flex: 1; height: 11px; background: #070d16; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--ok), #86efac); transition: width 0.15s linear; }
+    .hp-fill.ai { background: linear-gradient(90deg, var(--bad), #fca5a5); }
+    .pwr-fill { height: 7px; width: 0%; background: linear-gradient(90deg, var(--p1), var(--p2), var(--p3)); transition: width 0.12s linear; }
+
+    .center-hud { text-align: center; min-width: 96px; }
+    .clock { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .round-txt { font-size: 11px; color: var(--gold); font-weight: 700; }
+
+    .team-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .tab-btn {
+      padding: 7px 8px; border-radius: 10px; font-size: 11px; text-align: left;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .tab-btn.active { border-color: var(--gold); background: rgba(245, 158, 11, 0.16); }
+    .tab-btn.ko { opacity: 0.38; text-decoration: line-through; }
+
+    .arena-wrap {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 370px;
+      background: #09121e; border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    /* Touch Controls */
+    .touch-deck {
+      display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px;
+    }
+    .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-items: center; }
+    .atk-pad { display: flex; flex-direction: column; gap: 6px; }
+    .atk-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .pwr-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .pwr-1.ready { border-color: var(--p1); color: #bae6fd; }
+    .pwr-2.ready { border-color: var(--p2); color: #e9d5ff; }
+    .pwr-3.ready { border-color: var(--p3); color: #fed7aa; }
+    .kbd-hint { font-size: 11px; color: var(--muted); text-align: center; }
+
+    /* Overlay */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(4, 8, 15, 0.84); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 40;
+    }
+    .modal {
+      width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 18px; padding: 20px; text-align: center; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal h2 { margin: 0; font-size: 22px; }
+    .modal p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Weapon Tag</h1>
+      <span class="tag" id="headerSub">Pick 3 fighters • Auto weapons • Best of 3</span>
+    </header>
+
+    <!-- DRAFT SCREEN -->
+    <section id="draftScreen" class="draft-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <strong>Select Your 3 Fighters (AI gets the other 3)</strong>
+        <span class="tag" id="pickCounter">Selected: 0 / 3</span>
+      </div>
+      <div class="roster-grid" id="rosterGrid"></div>
+      <div class="draft-footer">
+        <span class="tag" id="aiPreview">AI Roster: waiting for your picks…</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="autoPickBtn">Auto Pick</button>
+          <button type="button" id="startMatchBtn" class="primary" disabled>Start Match</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MATCH SCREEN -->
+    <section id="matchScreen" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="hud-top">
+        <div class="side-hud">
+          <div class="bar-row"><span id="pName">YOU</span><div class="bar"><div class="hp-fill" id="pHpBar"></div></div><span id="pHpTxt">100</span></div>
+          <div class="bar-row"><span>PWR</span><div class="bar"><div class="pwr-fill" id="pPwrBar"></div></div><span id="pPwrTxt">0%</span></div>
+          <div class="team-tabs" id="pTabs"></div>
+        </div>
+
+        <div class="center-hud">
+          <div class="round-txt" id="roundTxt">ROUND 1 • BO3</div>
+          <div class="clock" id="clockTxt">60</div>
+          <div class="tag" id="koCountTxt">KO: 0/3 vs 0/3</div>
+        </div>
+
+        <div class="side-hud right">
+          <div class="bar-row"><span id="aiHpTxt">100</span><div class="bar"><div class="hp-fill ai" id="aiHpBar"></div></div><span>AI</span></div>
+          <div class="bar-row"><span id="aiPwrTxt">0%</span><div class="bar"><div class="pwr-fill" id="aiPwrBar"></div></div><span>PWR</span></div>
+          <div class="team-tabs" id="aiTabs"></div>
+        </div>
+      </div>
+
+      <div class="arena-wrap">
+        <canvas id="arena" width="960" height="540"></canvas>
+      </div>
+
+      <div class="touch-deck">
+        <div class="dpad">
+          <div></div>
+          <button type="button" data-ctl="up">▲ Jump</button>
+          <div></div>
+          <button type="button" data-ctl="left">◄ Left</button>
+          <button type="button" data-ctl="down">▼ Bend</button>
+          <button type="button" data-ctl="right">► Right</button>
+        </div>
+
+        <div class="atk-pad">
+          <div class="atk-row">
+            <button type="button" data-ctl="h1">Hit 1<br><small>Hand</small></button>
+            <button type="button" data-ctl="h2">Hit 2<br><small>Hand</small></button>
+            <button type="button" data-ctl="l1">Hit 3<br><small>Leg</small></button>
+            <button type="button" data-ctl="l2">Hit 4<br><small>Leg</small></button>
+          </div>
+          <div class="pwr-row">
+            <button type="button" class="pwr-1" id="btnP1" data-ctl="p1">Power 1 (5s)</button>
+            <button type="button" class="pwr-2" id="btnP2" data-ctl="p2">Power 2 (10s)</button>
+            <button type="button" class="pwr-3" id="btnP3" data-ctl="p3">Power 3 (15s)</button>
+          </div>
+          <div class="atk-row" style="grid-template-columns:1fr 1fr 1fr;">
+            <button type="button" data-ctl="block">Block (B)</button>
+            <button type="button" id="tagNextBtn">Tag Next (1-3)</button>
+            <button type="button" id="backDraftBtn">Change Roster</button>
+          </div>
+        </div>
+      </div>
+      <div class="kbd-hint">Keys: ←/→ Move • ↑ Jump • ↓ Bend • J/K Hand (Hit 1/2) • L/; Leg (Hit 3/4) • B Block • Q/W/E Power 1/2/3 • 1/2/3 Tag</div>
+    </section>
+  </div>
+
+  <div id="endOverlay" class="overlay hidden">
+    <div class="modal">
+      <h2 id="endTitle">Round Over</h2>
+      <p id="endDesc"></p>
+      <button type="button" id="endActionBtn" class="primary">Next Round</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const ROSTER = [
+        { id: "spear", name: "War-Spear Vanguard", weapon: "Sula Lance (Mid)", color: "#f59e0b", hp: 115, speed: 245, reach: 118, powerMult: 1.15, weak: "Close rushers" },
+        { id: "storm", name: "Sky-Bolt Warden", weapon: "Arc Gauntlets (Shock)", color: "#38bdf8", hp: 100, speed: 275, reach: 102, powerMult: 1.25, weak: "Heavy blocks" },
+        { id: "sage",  name: "Scribe-Sage", weapon: "Scroll Staff (Zone)", color: "#eab308", hp: 105, speed: 235, reach: 132, powerMult: 1.10, weak: "Fast flanks" },
+        { id: "thief", name: "Night Thief", weapon: "Twin Blades (Fast)", color: "#a855f7", hp: 92,  speed: 330, reach: 78,  powerMult: 1.05, weak: "Long reach" },
+        { id: "kick",  name: "Pitch Striker", weapon: "Strike Ball (Bounce)", color: "#22c55e", hp: 108, speed: 295, reach: 145, powerMult: 1.12, weak: "Low crouch" },
+        { id: "rink",  name: "Rink Enforcer", weapon: "Carbon Stick (Slap)", color: "#fb7185", hp: 122, speed: 225, reach: 112, powerMult: 1.20, weak: "Air kicks" }
+      ];
+
+      const ARENA_W = 960, ARENA_H = 540, FLOOR_Y = 445, WALL_PAD = 65;
+      const ROUND_TIME = 60;
+
+      let selectedIds = [];
+      let match = null;
+      let keys = {};
+      let touchCtl = {};
+      let rafId = null;
+      let lastTs = 0;
+
+      const draftScreen = document.getElementById("draftScreen");
+      const matchScreen = document.getElementById("matchScreen");
+      const rosterGrid = document.getElementById("rosterGrid");
+      const pickCounter = document.getElementById("pickCounter");
+      const aiPreview = document.getElementById("aiPreview");
+      const startMatchBtn = document.getElementById("startMatchBtn");
+      const endOverlay = document.getElementById("endOverlay");
+      const canvas = document.getElementById("arena");
+      const ctx = canvas.getContext("2d");
+
+      function renderDraft() {
+        rosterGrid.innerHTML = "";
+        ROSTER.forEach((f) => {
+          const picked = selectedIds.includes(f.id);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "fighter-pick" + (picked ? " selected" : "");
+          btn.innerHTML = `
+            <div class="top"><span>${f.name}</span><span>${picked ? "✓" : ""}</span></div>
+            <div class="weapon">Weapon: ${f.weapon}</div>
+            <div class="meta">HP ${f.hp} • SPD ${f.speed} • Reach ${f.reach}<br>Weakness: ${f.weak}</div>
+          `;
+          btn.addEventListener("click", () => {
+            if (picked) selectedIds = selectedIds.filter((x) => x !== f.id);
+            else if (selectedIds.length < 3) selectedIds.push(f.id);
+            renderDraft();
+          });
+          rosterGrid.appendChild(btn);
+        });
+
+        pickCounter.textContent = `Selected: ${selectedIds.length} / 3`;
+        const aiTeam = ROSTER.filter((f) => !selectedIds.includes(f.id));
+        aiPreview.textContent = selectedIds.length === 3
+          ? "AI Roster: " + aiTeam.map((f) => f.name).join(", ")
+          : "AI Roster: waiting for your picks…";
+        startMatchBtn.disabled = selectedIds.length !== 3;
+      }
+
+      function makeFighter(tpl, side) {
+        return {
+          ...tpl,
+          side,
+          hp: tpl.hp,
+          maxHp: tpl.hp,
+          ko: false,
+          x: side === "p" ? 240 : ARENA_W - 240,
+          y: FLOOR_Y,
+          vy: 0,
+          facing: side === "p" ? 1 : -1,
+          crouching: false,
+          blocking: false,
+          atkTimer: 0,
+          atkKind: null,
+          hitDone: false,
+          hurtTimer: 0,
+          pwrClock: 0 // seconds accumulated for 5s / 10s / 15s powers
+        };
+      }
+
+      function startRound(roundNum, pWins, aiWins) {
+        const pTeam = selectedIds.map((id) => makeFighter(ROSTER.find((r) => r.id === id), "p"));
+        const aiIds = ROSTER.filter((r) => !selectedIds.includes(r.id)).map((r) => r.id);
+        const aiTeam = aiIds.map((id) => makeFighter(ROSTER.find((r) => r.id === id), "ai"));
+
+        match = {
+          round: roundNum,
+          pWins,
+          aiWins,
+          timeLeft: ROUND_TIME,
+          pActive: 0,
+          aiActive: 0,
+          projectiles: [],
+          sparks: [],
+          aiThink: 0,
+          ended: false
+        };
+        endOverlay.classList.add("hidden");
+        renderTabs();
+        lastTs = performance.now();
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function activeFighter(side) {
+        return side === "p" ? match.pTeam_ref[match.pActive] : match.aiTeam_ref[match.aiActive];
+      }
+
+      function tagFighter(side, idx) {
+        if (!match || match.ended) return;
+        const team = side === "p" ? match.pTeam_ref : match.aiTeam_ref;
+        const curIdx = side === "p" ? match.pActive : match.aiActive;
+        if (idx === curIdx || team[idx].ko) return;
+        const prev = team[curIdx];
+        const next = team[idx];
+        next.x = prev.x;
+        next.y = prev.y;
+        next.vy = 0;
+        next.facing = side === "p" ? 1 : -1;
+        next.atkTimer = 0.22;
+        next.atkKind = "tag";
+        next.hitDone = false;
+        if (side === "p") match.pActive = idx;
+        else match.aiActive = idx;
+        renderTabs();
+      }
+
+      function renderTabs() {
+        const build = (container, team, activeIdx, side) => {
+          container.innerHTML = "";
+          team.forEach((f, i) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "tab-btn" + (i === activeIdx ? " active" : "") + (f.ko ? " ko" : "");
+            btn.innerHTML = `<span>${i + 1}. ${f.name.split(" ")[0]}</span><span>${Math.max(0, Math.ceil(f.hp))} HP</span>`;
+            btn.addEventListener("click", () => tagFighter(side, i));
+            container.appendChild(btn);
+          });
+        };
+        build(document.getElementById("pTabs"), match.pTeam_ref, match.pActive, "p");
+        build(document.getElementById("aiTabs"), match.aiTeam_ref, match.aiActive, "ai");
+      }
+
+      function triggerAction(side, act) {
+        if (!match || match.ended) return;
+        const team = side === "p" ? match.pTeam_ref : match.aiTeam_ref;
+        const f = team[side === "p" ? match.pActive : match.aiActive];
+        if (!f || f.ko || f.hurtTimer > 0) return;
+
+        if (act === "h1" || act === "h2" || act === "l1" || act === "l2") {
+          if (f.atkTimer > 0) return;
+          f.atkKind = act;
+          f.atkTimer = act === "h2" || act === "l2" ? 0.34 : 0.24;
+          f.hitDone = false;
+          if (f.id === "kick" && act === "l2") {
+            match.projectiles.push({
+              side, x: f.x + f.facing * 45, y: f.y - 45,
+              vx: f.facing * 520, r: 16, dmg: 16 * f.powerMult, life: 1.1, color: f.color
+            });
+          }
+        } else if (act === "p1" && f.pwrClock >= 5) {
+          f.pwrClock -= 5;
+          spawnPower(f, "p1", 22, 460);
+        } else if (act === "p2" && f.pwrClock >= 10) {
+          f.pwrClock -= 10;
+          spawnPower(f, "p2", 34, 560);
+        } else if (act === "p3" && f.pwrClock >= 15) {
+          f.pwrClock -= 15;
+          spawnPower(f, "p3", 52, 680);
+        }
+      }
+
+      function spawnPower(f, kind, baseDmg, speed) {
+        f.atkKind = kind;
+        f.atkTimer = 0.42;
+        match.projectiles.push({
+          side: f.side,
+          x: f.x + f.facing * 50,
+          y: f.y - 75,
+          vx: f.facing * speed,
+          r: kind === "p3" ? 42 : kind === "p2" ? 28 : 20,
+          dmg: baseDmg * f.powerMult,
+          life: 1.4,
+          color: f.color
+        });
+      }
+
+      function applyHit(attacker, defender, dmg, isLeg, isCrouchHit) {
+        if (defender.blocking && !isCrouchHit) {
+          dmg *= 0.22;
+          defender.x += attacker.facing * 26;
+        } else {
+          defender.hurtTimer = 0.22;
+          defender.x += attacker.facing * (isLeg ? 48 : 34);
+        }
+        defender.hp = Math.max(0, defender.hp - dmg);
+        match.sparks.push({ x: defender.x, y: defender.y - 70, life: 0.22, color: attacker.color });
+
+        if (defender.hp <= 0 && !defender.ko) {
+          defender.ko = true;
+          const team = defender.side === "p" ? match.pTeam_ref : match.aiTeam_ref;
+          const nextIdx = team.findIndex((t) => !t.ko);
+          if (nextIdx !== -1) {
+            if (defender.side === "p") match.pActive = nextIdx;
+            else match.aiActive = nextIdx;
+          }
+          renderTabs();
+        }
+      }
+
+      function updateAi(dt) {
+        const ai = match.aiTeam_ref[match.aiActive];
+        const p = match.pTeam_ref[match.pActive];
+        if (!ai || ai.ko || !p) return;
+
+        ai.facing = p.x < ai.x ? -1 : 1;
+        const dist = Math.abs(p.x - ai.x);
+        ai.blocking = false;
+        ai.crouching = false;
+
+        if (dist > ai.reach * 0.85) {
+          ai.x += ai.facing * ai.speed * 0.72 * dt;
+        } else {
+          match.aiThink -= dt;
+          if (match.aiThink <= 0) {
+            match.aiThink = 0.35 + Math.random() * 0.45;
+            if (ai.pwrClock >= 15) triggerAction("ai", "p3");
+            else if (ai.pwrClock >= 10) triggerAction("ai", "p2");
+            else if (ai.pwrClock >= 5) triggerAction("ai", "p1");
+            else {
+              const roll = Math.random();
+              if (roll < 0.22) ai.blocking = true;
+              else if (roll < 0.45) triggerAction("ai", "h1");
+              else if (roll < 0.68) triggerAction("ai", "l1");
+              else if (roll < 0.86) triggerAction("ai", "h2");
+              else triggerAction("ai", "l2");
+            }
+          }
+        }
+
+        if (ai.hp < ai.maxHp * 0.35) {
+          const benchIdx = match.aiTeam_ref.findIndex((t, i) => i !== match.aiActive && !t.ko && t.hp > 40);
+          if (benchIdx !== -1 && Math.random() < 0.015) tagFighter("ai", benchIdx);
+        }
+      }
+
+      function updateSideInput(dt) {
+        const p = match.pTeam_ref[match.pActive];
+        const ai = match.aiTeam_ref[match.aiActive];
+        if (!p || p.ko) return;
+
+        const left = keys["ArrowLeft"] || touchCtl.left;
+        const right = keys["ArrowRight"] || touchCtl.right;
+        const up = keys["ArrowUp"] || touchCtl.up;
+        const down = keys["ArrowDown"] || touchCtl.down;
+        const block = keys["KeyB"] || touchCtl.block;
+
+        p.blocking = Boolean(block && p.y >= FLOOR_Y - 1);
+        p.crouching = Boolean(down && p.y >= FLOOR_Y - 1 && !p.blocking);
+
+        if (!p.blocking && p.hurtTimer <= 0) {
+          if (left) { p.x -= p.speed * dt; p.facing = -1; }
+          if (right) { p.x += p.speed * dt; p.facing = 1; }
+          if (up && p.y >= FLOOR_Y - 1) p.vy = -640;
+        }
+        p.facing = ai && ai.x < p.x ? -1 : 1;
+      }
+
+      function stepPhysics(f, dt) {
+        if (f.ko) return;
+        f.vy += 1550 * dt;
+        f.y += f.vy * dt;
+        if (f.y > FLOOR_Y) { f.y = FLOOR_Y; f.vy = 0; }
+        f.x = Math.max(WALL_PAD, Math.min(ARENA_W - WALL_PAD, f.x));
+        f.pwrClock = Math.min(15, f.pwrClock + dt);
+        if (f.hurtTimer > 0) f.hurtTimer = Math.max(0, f.hurtTimer - dt);
+        if (f.atkTimer > 0) f.atkTimer = Math.max(0, f.atkTimer - dt);
+      }
+
+      function checkMelee(atk, def) {
+        if (atk.ko || def.ko || atk.atkTimer <= 0 || atk.hitDone) return;
+        if (["p1", "p2", "p3"].includes(atk.atkKind)) return;
+        const dist = (def.x - atk.x) * atk.facing;
+        const dy = Math.abs(def.y - atk.y);
+        if (dist > -10 && dist < atk.reach && dy < 75) {
+          atk.hitDone = true;
+          const isLeg = atk.atkKind === "l1" || atk.atkKind === "l2";
+          const base = atk.atkKind === "tag" ? 18 : atk.atkKind === "h2" || atk.atkKind === "l2" ? 14 : 9;
+          applyHit(atk, def, base * atk.powerMult, isLeg, isLeg && def.crouching);
+        }
+      }
+
+      function finishRound(reason) {
+        match.ended = true;
+        cancelAnimationFrame(rafId);
+        const pAlive = match.pTeam_ref.filter((t) => !t.ko).length;
+        const aiAlive = match.aiTeam_ref.filter((t) => !t.ko).length;
+        const pWonRound = pAlive > aiAlive || (pAlive === aiAlive && match.pTeam_ref[match.pActive].hp >= match.aiTeam_ref[match.aiActive].hp);
+        if (pWonRound) match.pWins += 1;
+        else match.aiWins += 1;
+
+        const titleEl = document.getElementById("endTitle");
+        const descEl = document.getElementById("endDesc");
+        const btnEl = document.getElementById("endActionBtn");
+
+        if (match.pWins === 2 || match.aiWins === 2) {
+          titleEl.textContent = match.pWins === 2 ? "Match Victory!" : "AI Wins Match";
+          descEl.textContent = `${reason} Final score: You ${match.pWins} – ${match.aiWins} AI.`;
+          btnEl.textContent = "Back to Fighter Select";
+          btnEl.onclick = () => { endOverlay.classList.add("hidden"); showDraft(); };
+        } else {
+          titleEl.textContent = pWonRound ? "You Took the Round!" : "AI Took the Round";
+          descEl.textContent = `${reason} Rounds: You ${match.pWins} – ${match.aiWins} AI.`;
+          btnEl.textContent = `Start Round ${match.round + 1}`;
+          btnEl.onclick = () => startRound(match.round + 1, match.pWins, match.aiWins);
+        }
+        endOverlay.classList.remove("hidden");
+      }
+
+      function loop(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        if (!match.ended) {
+          match.timeLeft = Math.max(0, match.timeLeft - dt);
+          updateSideInput(dt);
+          updateAi(dt);
+
+          match.pTeam_ref.forEach((f) => stepPhysics(f, dt));
+          match.aiTeam_ref.forEach((f) => stepPhysics(f, dt));
+
+          checkMelee(match.pTeam_ref[match.pActive], match.aiTeam_ref[match.aiActive]);
+          checkMelee(match.aiTeam_ref[match.aiActive], match.pTeam_ref[match.pActive]);
+
+          match.projectiles = match.projectiles.filter((pr) => {
+            pr.x += pr.vx * dt;
+            pr.life -= dt;
+            const target = pr.side === "p" ? match.aiTeam_ref[match.aiActive] : match.pTeam_ref[match.pActive];
+            const src = pr.side === "p" ? match.pTeam_ref[match.pActive] : match.aiTeam_ref[match.aiActive];
+            if (target && !target.ko && Math.hypot(pr.x - target.x, pr.y - (target.y - 65)) < pr.r + 36) {
+              applyHit(src, target, pr.dmg, false, false);
+              return false;
+            }
+            return pr.life > 0 && pr.x > -40 && pr.x < ARENA_W + 40;
+          });
+
+          match.sparks = match.sparks.filter((s) => (s.life -= dt) > 0);
+
+          const pKo = match.pTeam_ref.filter((t) => t.ko).length;
+          const aiKo = match.aiTeam_ref.filter((t) => t.ko).length;
+          if (pKo === 3 || aiKo === 3) {
+            finishRound(aiKo === 3 ? "All 3 AI fighters knocked out!" : "All 3 of your fighters knocked out!");
+          } else if (match.timeLeft <= 0) {
+            finishRound("60-second timer expired.");
+          }
+        }
+
+        drawArena();
+        syncHud();
+        if (!match.ended) rafId = requestAnimationFrame(loop);
+      }
+
+      function drawFighter(f) {
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        if (f.ko) ctx.globalAlpha = 0.25;
+        const h = f.crouching ? 62 : 105;
+
+        // Shadow
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.beginPath(); ctx.ellipse(0, 6, 36, 9, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Body
+        ctx.fillStyle = f.color;
+        ctx.fillRect(-24, -h, 48, h);
+
+        // Head
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath(); ctx.arc(0, -h - 16, 16, 0, Math.PI * 2); ctx.fill();
+
+        // Weapon silhouette
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        const swing = f.atkTimer > 0 ? f.facing * 65 : f.facing * 26;
+        ctx.moveTo(f.facing * 18, -h * 0.65);
+        ctx.lineTo(f.facing * 18 + swing, -h * 0.72);
+        ctx.stroke();
+
+        if (f.blocking) {
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(f.facing * 22, -h * 0.55, 36, -1.1, 1.1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawArena() {
+        ctx.clearRect(0, 0, ARENA_W, ARENA_H);
+        ctx.fillStyle = "#0e1b2d";
+        ctx.fillRect(0, 0, ARENA_W, FLOOR_Y);
+        ctx.fillStyle = "#1b2e47";
+        ctx.fillRect(0, FLOOR_Y, ARENA_W, ARENA_H - FLOOR_Y);
+
+        match.pTeam_ref.forEach((f, i) => { if (i !== match.pActive) drawFighter(f); });
+        match.aiTeam_ref.forEach((f, i) => { if (i !== match.aiActive) drawFighter(f); });
+        drawFighter(match.pTeam_ref[match.pActive]);
+        drawFighter(match.aiTeam_ref[match.aiActive]);
+
+        match.projectiles.forEach((pr) => {
+          ctx.fillStyle = pr.color;
+          ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2); ctx.fill();
+        });
+        match.sparks.forEach((s) => {
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(s.x, s.y, (0.25 - s.life) * 180, 0, Math.PI * 2); ctx.stroke();
+        });
+      }
+
+      function syncHud() {
+        const p = match.pTeam_ref[match.pActive];
+        const ai = match.aiTeam_ref[match.aiActive];
+        document.getElementById("pName").textContent = p.name.split(" ")[0];
+        document.getElementById("pHpBar").style.width = `${(p.hp / p.maxHp) * 100}%`;
+        document.getElementById("pHpTxt").textContent = String(Math.ceil(p.hp));
+        document.getElementById("pPwrBar").style.width = `${(p.pwrClock / 15) * 100}%`;
+        document.getElementById("pPwrTxt").textContent = `${Math.floor((p.pwrClock / 15) * 100)}%`;
+
+        document.getElementById("aiHpBar").style.width = `${(ai.hp / ai.maxHp) * 100}%`;
+        document.getElementById("aiHpTxt").textContent = String(Math.ceil(ai.hp));
+        document.getElementById("aiPwrBar").style.width = `${(ai.pwrClock / 15) * 100}%`;
+        document.getElementById("aiPwrTxt").textContent = `${Math.floor((ai.pwrClock / 15) * 100)}%`;
+
+        document.getElementById("roundTxt").textContent = `ROUND ${match.round} • ${match.pWins}-${match.aiWins}`;
+        document.getElementById("clockTxt").textContent = String(Math.ceil(match.timeLeft));
+        const pKo = match.pTeam_ref.filter((t) => t.ko).length;
+        const aiKo = match.aiTeam_ref.filter((t) => t.ko).length;
+        document.getElementById("koCountTxt").textContent = `KO: ${aiKo}/3 vs ${pKo}/3`;
+
+        document.getElementById("btnP1").classList.toggle("ready", p.pwrClock >= 5);
+        document.getElementById("btnP2").classList.toggle("ready", p.pwrClock >= 10);
+        document.getElementById("btnP3").classList.toggle("ready", p.pwrClock >= 15);
+      }
+
+      function showDraft() {
+        cancelAnimationFrame(rafId);
+        draftScreen.classList.remove("hidden");
+        matchScreen.classList.add("hidden");
+        document.getElementById("headerSub").textContent = "Pick 3 fighters • Auto weapons • Best of 3";
+        renderDraft();
+      }
+
+      document.getElementById("autoPickBtn").addEventListener("click", () => {
+        selectedIds = ROSTER.slice(0, 3).map((r) => r.id);
+        renderDraft();
+      });
+
+      startMatchBtn.addEventListener("click", () => {
+        const pTeam = selectedIds.map((id) => makeFighter(ROSTER.find((r) => r.id === id), "p"));
+        const aiTeam = ROSTER.filter((r) => !selectedIds.includes(r.id)).map((r) => makeFighter(r, "ai"));
+        draftScreen.classList.add("hidden");
+        matchScreen.classList.remove("hidden");
+        document.getElementById("headerSub").textContent = "Tap fighter tabs or press 1/2/3 to Tag";
+        startRound(1, 0, 0);
+        match.pTeam_ref = pTeam;
+        match.aiTeam_ref = aiTeam;
+        renderTabs();
+      });
+
+      document.getElementById("backDraftBtn").addEventListener("click", showDraft);
+      document.getElementById("tagNextBtn").addEventListener("click", () => {
+        if (!match) return;
+        for (let offset = 1; offset <= 3; offset++) {
+          const idx = (match.pActive + offset) % 3;
+          if (!match.pTeam_ref[idx].ko) { tagFighter("p", idx); break; }
+        }
+      });
+
+      document.querySelectorAll("[data-ctl]").forEach((btn) => {
+        const act = btn.dataset.ctl;
+        const down = (e) => {
+          e.preventDefault();
+          if (["h1", "h2", "l1", "l2", "p1", "p2", "p3"].includes(act)) triggerAction("p", act);
+          else touchCtl[act] = true;
+        };
+        const up = () => { touchCtl[act] = false; };
+        btn.addEventListener("pointerdown", down);
+        btn.addEventListener("pointerup", up);
+        btn.addEventListener("pointercancel", up);
+        btn.addEventListener("pointerleave", up);
+      });
+
+      window.addEventListener("keydown", (e) => {
+        keys[e.code] = true;
+        if (e.code === "KeyJ") triggerAction("p", "h1");
+        if (e.code === "KeyK") triggerAction("p", "h2");
+        if (e.code === "KeyL") triggerAction("p", "l1");
+        if (e.code === "Semicolon") triggerAction("p", "l2");
+        if (e.code === "KeyQ") triggerAction("p", "p1");
+        if (e.code === "KeyW") triggerAction("p", "p2");
+        if (e.code === "KeyE") triggerAction("p", "p3");
+        if (e.code === "Digit1") tagFighter("p", 0);
+        if (e.code === "Digit2") tagFighter("p", 1);
+        if (e.code === "Digit3") tagFighter("p", 2);
+      });
+      window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+      renderDraft();
+    })();
+  </script>
+</body>
+</html>
