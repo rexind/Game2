@@ -92,21 +92,21 @@
     .tab.ko { opacity: 0.35; text-decoration: line-through; }
 
     .stage {
-      position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 250px; max-height: 420px;
+      position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 260px; max-height: 430px;
       background: #070d17; border: 1px solid var(--border); border-radius: 15px; overflow: hidden;
     }
     #threeMount { width: 100%; height: 100%; }
     .callout {
       position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-      background: rgba(8,14,26,0.85); border: 1px solid rgba(253,224,71,0.45);
+      background: rgba(8,14,26,0.88); border: 1px solid rgba(253,224,71,0.5);
       padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 800;
       color: #fde047; pointer-events: none; opacity: 0; transition: opacity 0.14s ease; white-space: nowrap;
     }
     .callout.show { opacity: 1; }
     .dmg-pop {
       position: absolute; right: 14px; top: 12px;
-      font-size: 13px; font-weight: 900; color: #fca5a5;
-      text-shadow: 0 2px 6px rgba(0,0,0,0.8); pointer-events: none;
+      font-size: 14px; font-weight: 900; color: #fca5a5;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85); pointer-events: none;
     }
 
     .deck {
@@ -228,36 +228,12 @@
   <script>
     (function () {
       const ROSTER = [
-        {
-          id: "pyro", name: "Ember-Shinobi", ref: "Scorch-inspired", weapon: "Inferno Kunai-Blade",
-          color: 0xdc2626, accent: 0xf97316, hp: 110, speed: 5.8, reach: 2.6, pitch: 0.88,
-          trick: "Flame dash on Hit 2", lineTag: "Ember enters!", lineSp: "Scorch strike!"
-        },
-        {
-          id: "cryo", name: "Glacier-Warden", ref: "Sub-Zero-inspired", weapon: "Rime Glaive",
-          color: 0x0284c7, accent: 0x7dd3fc, hp: 118, speed: 5.2, reach: 2.9, pitch: 0.8,
-          trick: "Frost sweep on Low Kick", lineTag: "Winter tags in!", lineSp: "Absolute rime!"
-        },
-        {
-          id: "monk", name: "Lotus-Striker", ref: "Liu Kang-inspired", weapon: "Twin Dragon Tonfas",
-          color: 0xe11d48, accent: 0xfde047, hp: 108, speed: 6.1, reach: 2.4, pitch: 1.15,
-          trick: "Rapid hand combo", lineTag: "Dragon on deck!", lineSp: "Twin roar!"
-        },
-        {
-          id: "sula", name: "Sula-Vanguard", ref: "Mythic lance-bearer", weapon: "Bronze Sula Lance",
-          color: 0xb45309, accent: 0xfbbf24, hp: 125, speed: 5.0, reach: 3.3, pitch: 0.94,
-          trick: "Long thrust reach", lineTag: "Vanguard ready!", lineSp: "Piercing arc!"
-        },
-        {
-          id: "rink", name: "Rink-Enforcer", ref: "Sports bruiser", weapon: "Carbon Hockey Stick",
-          color: 0x475569, accent: 0x38bdf8, hp: 130, speed: 4.8, reach: 2.8, pitch: 0.74,
-          trick: "Heavy slap knockback", lineTag: "Enforcer in!", lineSp: "Slap shot!"
-        },
-        {
-          id: "pitch", name: "Pitch-Ace", ref: "Sports striker", weapon: "Strike Orb",
-          color: 0x16a34a, accent: 0xffffff, hp: 105, speed: 6.2, reach: 2.7, pitch: 1.25,
-          trick: "Orb shot on Weapon hit", lineTag: "Ace subbed in!", lineSp: "Top bins!"
-        }
+        { id: "pyro", name: "Ember-Shinobi", ref: "Scorch-inspired", weapon: "Inferno Kunai-Blade", color: 0xdc2626, accent: 0xf97316, hp: 110, speed: 6.2, reach: 2.9, pitch: 0.88, trick: "Flame dash on Hit 2", lineTag: "Ember enters!", lineSp: "Scorch strike!" },
+        { id: "cryo", name: "Glacier-Warden", ref: "Sub-Zero-inspired", weapon: "Rime Glaive", color: 0x0284c7, accent: 0x7dd3fc, hp: 118, speed: 5.5, reach: 3.2, pitch: 0.8, trick: "Frost sweep on Low Kick", lineTag: "Winter tags in!", lineSp: "Absolute rime!" },
+        { id: "monk", name: "Lotus-Striker", ref: "Liu Kang-inspired", weapon: "Twin Dragon Tonfas", color: 0xe11d48, accent: 0xfde047, hp: 108, speed: 6.5, reach: 2.7, pitch: 1.15, trick: "Rapid hand combo", lineTag: "Dragon on deck!", lineSp: "Twin roar!" },
+        { id: "sula", name: "Sula-Vanguard", ref: "Mythic lance-bearer", weapon: "Bronze Sula Lance", color: 0xb45309, accent: 0xfbbf24, hp: 125, speed: 5.3, reach: 3.6, pitch: 0.94, trick: "Long thrust reach", lineTag: "Vanguard ready!", lineSp: "Piercing arc!" },
+        { id: "rink", name: "Rink-Enforcer", ref: "Sports bruiser", weapon: "Carbon Hockey Stick", color: 0x475569, accent: 0x38bdf8, hp: 130, speed: 5.1, reach: 3.1, pitch: 0.74, trick: "Heavy slap knockback", lineTag: "Enforcer in!", lineSp: "Slap shot!" },
+        { id: "pitch", name: "Pitch-Ace", ref: "Sports striker", weapon: "Strike Orb", color: 0x16a34a, accent: 0xffffff, hp: 105, speed: 6.6, reach: 3.0, pitch: 1.25, trick: "Orb shot on Weapon hit", lineTag: "Ace subbed in!", lineSp: "Top bins!" }
       ];
 
       /* ---------------- Voice + Synth Audio ---------------- */
@@ -298,8 +274,7 @@
               if ("speechSynthesis" in window) {
                 const u = new SpeechSynthesisUtterance(text);
                 u.pitch = Math.max(0.5, Math.min(1.6, pitch));
-                u.rate = 1.1;
-                u.volume = 0.85;
+                u.rate = 1.1; u.volume = 0.85;
                 window.speechSynthesis.speak(u);
               }
             } catch (_) {}
@@ -332,34 +307,33 @@
       mount.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x091324);
-      scene.fog = new THREE.FogExp2(0x091324, 0.022);
+      scene.background = new THREE.Color(0x0b172a);
 
-      // Pulled back & elevated so full fighters + floor + bench fit cleanly on iPhone Safari
-      const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 100);
-      camera.position.set(0, 3.8, 17.5);
-      camera.lookAt(0, 1.8, 0);
+      // Wide 2D-like side-view framing in 3D so full bodies + floor + bench are always visible
+      const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 140);
+      camera.position.set(0, 3.2, 24);
+      camera.lookAt(0, 1.5, 0);
 
-      scene.add(new THREE.AmbientLight(0xb8d0eb, 1.15));
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
-      dirLight.position.set(4, 12, 10);
+      scene.add(new THREE.AmbientLight(0xcbe0f5, 1.35));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.7);
+      dirLight.position.set(4, 14, 12);
       scene.add(dirLight);
-      const rim = new THREE.PointLight(0x38bdf8, 2.4, 30);
-      rim.position.set(-6, 5, -2);
+      const rim = new THREE.PointLight(0x38bdf8, 2.5, 40);
+      rim.position.set(-8, 6, -3);
       scene.add(rim);
 
       const floor = new THREE.Mesh(
-        new THREE.BoxGeometry(24, 0.6, 8),
-        new THREE.MeshStandardMaterial({ color: 0x182b47, roughness: 0.6, metalness: 0.2 })
+        new THREE.BoxGeometry(36, 0.8, 10),
+        new THREE.MeshStandardMaterial({ color: 0x1a2f4e, roughness: 0.55, metalness: 0.2 })
       );
-      floor.position.set(0, -0.3, 0);
+      floor.position.set(0, -0.4, 0);
       scene.add(floor);
 
       const arenaLine = new THREE.Mesh(
-        new THREE.BoxGeometry(22, 0.06, 0.25),
+        new THREE.BoxGeometry(32, 0.08, 0.25),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
       );
-      arenaLine.position.set(0, 0.02, 1.8);
+      arenaLine.position.set(0, 0.02, 2.2);
       scene.add(arenaLine);
 
       function resizeThree() {
@@ -374,51 +348,64 @@
 
       function buildFighterMesh(tpl, isAi) {
         const root = new THREE.Group();
-        const bodyMat = new THREE.MeshStandardMaterial({ color: tpl.color, roughness: 0.45 });
-        const accMat = new THREE.MeshStandardMaterial({ color: tpl.accent, emissive: tpl.accent, emissiveIntensity: 0.3 });
+        const bodyMat = new THREE.MeshStandardMaterial({ color: tpl.color, roughness: 0.4 });
+        const accMat = new THREE.MeshStandardMaterial({ color: tpl.accent, emissive: tpl.accent, emissiveIntensity: 0.35 });
         const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.6 });
 
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.55), bodyMat);
-        torso.position.y = 1.65; root.add(torso);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.45, 0.62), bodyMat);
+        torso.position.y = 1.72; root.add(torso);
 
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), skinMat);
-        head.position.y = 2.68; root.add(head);
+        const pauldronL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.68), accMat);
+        pauldronL.position.set(-0.68, 2.25, 0); root.add(pauldronL);
+        const pauldronR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.68), accMat);
+        pauldronR.position.set(0.68, 2.25, 0); root.add(pauldronR);
 
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.46), accMat);
-        visor.position.set(0, 2.74, 0.16); root.add(visor);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 16), skinMat);
+        head.position.y = 2.86; root.add(head);
+
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.18, 0.52), accMat);
+        visor.position.set(0, 2.92, 0.2); root.add(visor);
 
         const armPivot = new THREE.Group();
-        armPivot.position.set(0, 2.15, 0.35);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), bodyMat);
-        arm.position.y = -0.38; armPivot.add(arm);
+        armPivot.position.set(0, 2.25, 0.4);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.32), bodyMat);
+        arm.position.y = -0.4; armPivot.add(arm);
 
         const weapon = new THREE.Mesh(
-          tpl.id === "sula" ? new THREE.CylinderGeometry(0.06, 0.06, 2.8, 8) : new THREE.BoxGeometry(0.24, 1.55, 0.24),
+          tpl.id === "sula" ? new THREE.CylinderGeometry(0.08, 0.08, 3.2, 8) : new THREE.BoxGeometry(0.28, 1.8, 0.28),
           accMat
         );
-        weapon.position.set(0, -0.95, 0.25);
-        weapon.rotation.x = Math.PI * 0.35;
+        weapon.position.set(0, -1.05, 0.3);
+        weapon.rotation.x = Math.PI * 0.38;
         armPivot.add(weapon);
         root.add(armPivot);
 
-        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.34), bodyMat);
-        legL.position.set(-0.24, 0.52, 0); root.add(legL);
-        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.34), bodyMat);
-        legR.position.set(0.24, 0.52, 0); root.add(legR);
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.15, 0.4), bodyMat);
+        legL.position.set(-0.28, 0.57, 0); root.add(legL);
+        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.15, 0.4), bodyMat);
+        legR.position.set(0.28, 0.57, 0); root.add(legR);
 
-        const shield = new THREE.Mesh(
+        const marker = new THREE.Mesh(
           new THREE.RingGeometry(0.95, 1.25, 24),
           new THREE.MeshBasicMaterial({ color: isAi ? 0xef4444 : 0x38bdf8, side: THREE.DoubleSide })
         );
-        shield.position.set(0, 1.65, 0.85);
+        marker.rotation.x = -Math.PI / 2;
+        marker.position.y = 0.05;
+        root.add(marker);
+
+        const shield = new THREE.Mesh(
+          new THREE.RingGeometry(1.1, 1.4, 24),
+          new THREE.MeshBasicMaterial({ color: isAi ? 0xef4444 : 0x38bdf8, side: THREE.DoubleSide })
+        );
+        shield.position.set(0, 1.7, 1.05);
         shield.visible = false;
         root.add(shield);
 
         const hitFlash = new THREE.Mesh(
-          new THREE.SphereGeometry(1.35, 12, 12),
-          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.45 })
+          new THREE.SphereGeometry(1.5, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.5 })
         );
-        hitFlash.position.set(0, 1.7, 0);
+        hitFlash.position.set(0, 1.8, 0);
         hitFlash.visible = false;
         root.add(hitFlash);
 
@@ -428,14 +415,14 @@
 
       const projectiles3d = [];
       function spawnOrb3d(side, x, dir, tier, color) {
-        const radius = tier === 3 ? 1.05 : tier === 2 ? 0.72 : 0.45;
+        const radius = tier === 3 ? 1.15 : tier === 2 ? 0.8 : 0.5;
         const mesh = new THREE.Mesh(
           new THREE.SphereGeometry(radius, 14, 14),
           new THREE.MeshBasicMaterial({ color })
         );
-        mesh.position.set(x + dir * 1.3, 1.75, 0);
+        mesh.position.set(x + dir * 1.4, 1.8, 0);
         scene.add(mesh);
-        projectiles3d.push({ side, mesh, vx: dir * (8.5 + tier * 2.2), tier, radius, life: 2.0 });
+        projectiles3d.push({ side, mesh, vx: dir * (9.5 + tier * 2.2), tier, radius, life: 2.2 });
       }
 
       /* ---------------- Game State ---------------- */
@@ -456,11 +443,10 @@
         el.classList.add("show");
         calloutTimer = 1.1;
       }
-
       function showDmg(text) {
         const el = document.getElementById("dmgPop");
         el.textContent = text;
-        dmgTimer = 0.7;
+        dmgTimer = 0.75;
       }
 
       function renderDraft() {
@@ -490,7 +476,7 @@
       function makeFighter(tpl, side) {
         return {
           ...tpl, side, hp: tpl.hp, maxHp: tpl.hp, guard: 100, ko: false,
-          x: side === "p" ? -3.6 : 3.6, y: 0, vx: 0, vy: 0,
+          x: side === "p" ? -4.2 : 4.2, y: 0, vx: 0, vy: 0,
           facing: side === "p" ? 1 : -1,
           blocking: false, crouching: false,
           atkTimer: 0, atkKind: null, hitDone: false, hurtTimer: 0,
@@ -503,10 +489,7 @@
         if (match) {
           [...match.pTeam, ...match.aiTeam].forEach((f) => scene.remove(f.meshObj.root));
         }
-        while (projectiles3d.length) {
-          const p = projectiles3d.pop();
-          scene.remove(p.mesh);
-        }
+        while (projectiles3d.length) scene.remove(projectiles3d.pop().mesh);
       }
 
       function startRound(roundNum, pWins, aiWins) {
@@ -516,7 +499,7 @@
         match = {
           round: roundNum, pWins, aiWins, timeLeft: 60,
           pTeam, aiTeam, pActive: 0, aiActive: 0,
-          aiThink: 0.45, ended: false
+          aiThink: 0.4, ended: false
         };
         endOverlay.classList.add("hidden");
         AudioSys.startBgm();
@@ -534,7 +517,7 @@
         const cur = side === "p" ? match.pActive : match.aiActive;
         if (idx === cur || !team[idx] || team[idx].ko) return;
         const prev = team[cur], next = team[idx];
-        next.x = prev.x; next.y = 1.4; next.vy = -2;
+        next.x = prev.x; next.y = 1.6; next.vy = -2;
         if (side === "p") match.pActive = idx; else match.aiActive = idx;
         AudioSys.speak(next.lineTag, next.pitch);
         showCallout(`${next.name} TAGS IN!`);
@@ -570,23 +553,20 @@
           f.atkKind = act;
           f.atkTimer = act === "h2" || act === "l2" ? 0.34 : 0.24;
           f.hitDone = false;
-          f.vx = f.facing * (act === "h2" ? 6.2 : 3.8);
+          f.vx = f.facing * (act === "h2" ? 6.8 : 4.2);
           if (act === "h2" && f.id === "pitch") spawnOrb3d(side, f.x, f.facing, 0, 0x22c55e);
         } else if (act === "sp1" && f.pwrClock >= 5) {
-          f.pwrClock -= 5;
-          f.atkKind = "sp1"; f.atkTimer = 0.42;
+          f.pwrClock -= 5; f.atkKind = "sp1"; f.atkTimer = 0.42;
           AudioSys.special(1); AudioSys.speak(f.lineSp, f.pitch);
           showCallout(`${f.name}: SPECIAL 1 (-20%)`);
           spawnOrb3d(side, f.x, f.facing, 1, 0x38bdf8);
         } else if (act === "sp2" && f.pwrClock >= 10) {
-          f.pwrClock -= 10;
-          f.atkKind = "sp2"; f.atkTimer = 0.48;
+          f.pwrClock -= 10; f.atkKind = "sp2"; f.atkTimer = 0.48;
           AudioSys.special(2); AudioSys.speak(f.lineSp, f.pitch);
           showCallout(`${f.name}: SPECIAL 2 (-40%)`);
           spawnOrb3d(side, f.x, f.facing, 2, 0xa855f7);
         } else if (act === "sp3" && f.pwrClock >= 15) {
-          f.pwrClock -= 15;
-          f.atkKind = "sp3"; f.atkTimer = 0.56;
+          f.pwrClock -= 15; f.atkKind = "sp3"; f.atkTimer = 0.56;
           AudioSys.special(3); AudioSys.speak(f.lineSp, f.pitch);
           showCallout(`${f.name}: SPECIAL 3 (-70%)`);
           spawnOrb3d(side, f.x, f.facing, 3, 0xf97316);
@@ -594,7 +574,6 @@
       }
 
       function applyDamage(atk, def, dmg, isLeg, tier) {
-        // Block reduces 0% HP (0 blood)
         if (def.blocking && !isLeg && tier === 0) {
           def.guard = Math.max(0, def.guard - 14);
           def.vx = atk.facing * 2.8;
@@ -604,7 +583,7 @@
         }
         const rounded = Math.max(1, Math.round(dmg));
         def.hp = Math.max(0, def.hp - rounded);
-        def.hurtTimer = 0.28;
+        def.hurtTimer = 0.3;
         def.vx = atk.facing * (tier === 3 ? 9.5 : tier > 0 ? 6.5 : 4.2);
         AudioSys.hit(tier > 0 || isLeg);
         showDmg(`-${rounded}`);
@@ -643,9 +622,9 @@
         ai.facing = p.x < ai.x ? -1 : 1;
         ai.blocking = false;
         const dist = Math.abs(p.x - ai.x);
-        if (dist > ai.reach * 0.85 && ai.hurtTimer <= 0) ai.vx = ai.facing * ai.speed * 0.72;
+        if (dist > ai.reach * 0.85 && ai.hurtTimer <= 0) ai.vx = ai.facing * ai.speed * 0.78;
         else if ((match.aiThink -= dt) <= 0) {
-          match.aiThink = 0.48 + Math.random() * 0.48;
+          match.aiThink = 0.45 + Math.random() * 0.45;
           if (ai.pwrClock >= 15) doAction("ai", "sp3");
           else if (ai.pwrClock >= 10) doAction("ai", "sp2");
           else if (ai.pwrClock >= 5) doAction("ai", "sp1");
@@ -663,8 +642,9 @@
           const isActive = (f.side === "p" && idx === match.pActive) || (f.side === "ai" && idx === match.aiActive);
           if (!isActive) {
             const slot = f.side === "p" ? idx : idx - 3;
-            f.meshObj.root.position.set(f.side === "p" ? -8.4 - slot * 1.3 : 8.4 + slot * 1.3, 0, -2.5);
-            f.meshObj.root.scale.setScalar(0.62);
+            f.meshObj.root.position.set(f.side === "p" ? -9.5 - slot * 1.9 : 9.5 + slot * 1.9, 0, -2.2);
+            f.meshObj.root.scale.setScalar(0.68);
+            f.meshObj.rotation?.set?.(0, f.side === "p" ? Math.PI / 2 : -Math.PI / 2, 0);
             f.meshObj.shield.visible = false;
             f.meshObj.hitFlash.visible = false;
             return;
@@ -674,7 +654,7 @@
           f.x += f.vx * dt;
           f.vx *= Math.pow(0.02, dt);
           if (f.y < 0) { f.y = 0; f.vy = 0; }
-          f.x = Math.max(-7.6, Math.min(7.6, f.x));
+          f.x = Math.max(-8.2, Math.min(8.2, f.x));
           if (!f.ko) {
             f.pwrClock = Math.min(15, f.pwrClock + dt);
             f.guard = Math.min(100, f.guard + (f.blocking ? -6 : 18) * dt);
@@ -683,21 +663,24 @@
           if (f.atkTimer > 0) f.atkTimer = Math.max(0, f.atkTimer - dt);
 
           const m = f.meshObj;
-          m.root.scale.setScalar(f.ko ? 0.8 : 1);
+          m.root.scale.set(f.ko ? 0.82 : 1, f.crouching ? 0.68 : 1, 1);
           m.root.position.set(f.x, f.y, 0);
-          m.root.rotation.y = f.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
-          m.root.rotation.z = f.ko ? -1.4 : f.hurtTimer > 0 ? -0.25 : 0;
-          m.root.scale.y = f.crouching ? 0.68 : 1;
+          m.root.rotation.set(0, f.facing > 0 ? Math.PI / 2 : -Math.PI / 2, f.ko ? -1.4 : f.hurtTimer > 0 ? -0.25 : 0);
           m.armPivot.rotation.x = f.atkTimer > 0 ? -1.5 : -0.2;
           m.legR.rotation.x = f.atkTimer > 0 && (f.atkKind === "l1" || f.atkKind === "l2") ? -1.4 : 0;
           m.shield.visible = f.blocking;
           m.hitFlash.visible = f.hurtTimer > 0.08;
         });
 
+        // Smooth camera tracking so both active fighters stay in frame
+        const midX = THREE.MathUtils.clamp((p.x + ai.x) * 0.25, -2.5, 2.5);
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, midX, 0.12);
+        camera.lookAt(camera.position.x, 1.55, 0);
+
         const checkMelee = (atk, def) => {
           if (!atk || !def || atk.ko || def.ko || atk.atkTimer <= 0 || atk.hitDone) return;
           if (atk.atkKind && atk.atkKind.startsWith("sp")) return;
-          if (Math.abs(def.x - atk.x) < atk.reach && Math.abs(def.y - atk.y) < 1.3) {
+          if (Math.abs(def.x - atk.x) < atk.reach && Math.abs(def.y - atk.y) < 1.4) {
             atk.hitDone = true;
             const isLeg = atk.atkKind === "l1" || atk.atkKind === "l2";
             const dmg = atk.atkKind === "h2" ? 16 : isLeg ? 12 : 9;
@@ -712,12 +695,12 @@
           pr.life -= dt;
           const target = pr.side === "p" ? ai : p;
           const src = pr.side === "p" ? p : ai;
-          if (target && !target.ko && Math.abs(pr.mesh.position.x - target.x) < pr.radius + 0.9) {
+          if (target && !target.ko && Math.abs(pr.mesh.position.x - target.x) < pr.radius + 1.0) {
             const pct = pr.tier === 3 ? 0.70 : pr.tier === 2 ? 0.40 : pr.tier === 1 ? 0.20 : 0.14;
             applyDamage(src, target, target.maxHp * pct, false, pr.tier);
             scene.remove(pr.mesh); projectiles3d.splice(i, 1); continue;
           }
-          if (pr.life <= 0 || Math.abs(pr.mesh.position.x) > 13) {
+          if (pr.life <= 0 || Math.abs(pr.mesh.position.x) > 16) {
             scene.remove(pr.mesh); projectiles3d.splice(i, 1);
           }
         }
