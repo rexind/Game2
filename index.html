@@ -41,8 +41,9 @@
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
     }
+    .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     h1 { margin: 0; font-size: 18px; font-weight: 800; white-space: nowrap; }
-    .tag { font-size: 11px; color: var(--muted); }
+    .tag { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .draft-card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
@@ -134,8 +135,11 @@
 <body>
   <div class="app">
     <header>
-      <h1>Weapon Tag</h1>
-      <span class="tag" id="headerSub">Pick 3 fighters • Auto weapons • Best of 3</span>
+      <div class="header-left">
+        <h1>Weapon Tag</h1>
+        <span class="tag" id="headerSub">Pick 3 fighters • Auto weapons • Best of 3</span>
+      </div>
+      <button type="button" id="audioBtn">Sound: ON</button>
     </header>
 
     <section id="draftScreen" class="draft-card">
@@ -221,13 +225,131 @@
 
   <script>
     (function () {
+      /* ---------------- Web Audio Synth Engine ---------------- */
+      const AudioEngine = (function () {
+        let ctx = null;
+        let muted = false;
+        let bgmTimer = null;
+        let step = 0;
+
+        function ensureCtx() {
+          if (muted) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+          }
+          if (ctx.state === "suspended") ctx.resume().catch(() => {});
+          return ctx;
+        }
+
+        function tone(freq, endFreq, dur, type, gainVal, delay = 0) {
+          const ac = ensureCtx();
+          if (!ac) return;
+          const now = ac.currentTime + delay;
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(gainVal, now + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(g); g.connect(ac.destination);
+          osc.start(now); osc.stop(now + dur + 0.02);
+        }
+
+        function noiseBurst(dur, filterFreq, gainVal) {
+          const ac = ensureCtx();
+          if (!ac) return;
+          const len = Math.floor(ac.sampleRate * dur);
+          const buf = ac.createBuffer(1, len, ac.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          const src = ac.createBufferSource();
+          src.buffer = buf;
+          const flt = ac.createBiquadFilter();
+          flt.type = "bandpass";
+          flt.frequency.value = filterFreq;
+          const g = ac.createGain();
+          g.gain.value = gainVal;
+          src.connect(flt); flt.connect(g); g.connect(ac.destination);
+          src.start();
+        }
+
+        return {
+          unlock() { ensureCtx(); },
+          isMuted() { return muted; },
+          toggleMute() {
+            muted = !muted;
+            if (muted) this.stopBgm();
+            return muted;
+          },
+          sfxWhiff(heavy) {
+            noiseBurst(heavy ? 0.16 : 0.09, heavy ? 520 : 980, heavy ? 0.14 : 0.09);
+            tone(heavy ? 190 : 320, 95, heavy ? 0.14 : 0.08, "triangle", 0.08);
+          },
+          sfxHit(kind) {
+            const heavy = kind === "h2" || kind === "l2" || kind === "p2" || kind === "p3";
+            noiseBurst(heavy ? 0.22 : 0.11, heavy ? 340 : 760, heavy ? 0.24 : 0.14);
+            tone(heavy ? 150 : 240, 42, heavy ? 0.22 : 0.11, "sawtooth", heavy ? 0.18 : 0.11);
+          },
+          sfxBlock() {
+            tone(780, 520, 0.09, "square", 0.09);
+            tone(1140, 820, 0.07, "triangle", 0.07);
+          },
+          sfxTag() {
+            tone(330, 520, 0.14, "sawtooth", 0.09);
+            tone(440, 660, 0.16, "triangle", 0.08, 0.05);
+          },
+          sfxPower(tier) {
+            const base = tier === "p3" ? 220 : tier === "p2" ? 320 : 420;
+            tone(base, base * 2.2, 0.28, "sawtooth", 0.14);
+            noiseBurst(0.24, 1400, 0.16);
+          },
+          sfxKo() {
+            tone(140, 32, 0.55, "sawtooth", 0.22);
+            noiseBurst(0.45, 240, 0.25);
+          },
+          playVictory(isMatchWin) {
+            this.stopBgm();
+            const notes = isMatchWin
+              ? [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5]
+              : [440, 554.37, 659.25, 880];
+            notes.forEach((n, i) => {
+              tone(n, n * 1.01, isMatchWin ? 0.28 : 0.22, "triangle", 0.14, i * 0.12);
+              tone(n * 0.5, n * 0.5, isMatchWin ? 0.3 : 0.22, "sine", 0.09, i * 0.12);
+            });
+          },
+          startBgm() {
+            if (muted || bgmTimer) return;
+            ensureCtx();
+            const bass = [110, 110, 146.83, 110, 164.81, 146.83, 130.81, 98];
+            const lead = [440, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25];
+            bgmTimer = setInterval(() => {
+              if (muted) return;
+              const b = bass[step % bass.length];
+              const l = lead[step % lead.length];
+              tone(b, b, 0.18, "sawtooth", 0.032);
+              if (l) tone(l, l, 0.14, "triangle", 0.028);
+              if (step % 2 === 0) noiseBurst(0.04, 2400, 0.02);
+              step += 1;
+            }, 240);
+          },
+          stopBgm() {
+            clearInterval(bgmTimer);
+            bgmTimer = null;
+          }
+        };
+      })();
+
       const ROSTER = [
-        { id: "spear", name: "War-Spear Vanguard", weapon: "Sula Lance (Mid)", color: "#dc2626", trim: "#f59e0b", skin: "#f1c29b", hair: "#1f130d", hp: 115, speed: 245, reach: 138, powerMult: 1.15, weak: "Close rushers" },
-        { id: "storm", name: "Sky-Bolt Warden", weapon: "Arc Gauntlets (Shock)", color: "#0284c7", trim: "#7dd3fc", skin: "#f5cfa8", hair: "#0f172a", hp: 100, speed: 275, reach: 112, powerMult: 1.25, weak: "Heavy blocks" },
-        { id: "sage",  name: "Scribe-Sage", weapon: "Scroll Staff (Zone)", color: "#eab308", trim: "#fef3c7", skin: "#e6b38a", hair: "#1c1917", hp: 105, speed: 235, reach: 142, powerMult: 1.10, weak: "Fast flanks" },
-        { id: "thief", name: "Night Thief", weapon: "Twin Blades (Fast)", color: "#6b21a8", trim: "#c084fc", skin: "#d9a480", hair: "#09090b", hp: 92,  speed: 330, reach: 94,  powerMult: 1.05, weak: "Long reach" },
-        { id: "kick",  name: "Pitch Striker", weapon: "Strike Ball (Bounce)", color: "#16a34a", trim: "#ffffff", skin: "#e5b088", hair: "#291810", hp: 108, speed: 295, reach: 150, powerMult: 1.12, weak: "Low crouch" },
-        { id: "rink",  name: "Rink Enforcer", weapon: "Carbon Stick (Slap)", color: "#e11d48", trim: "#cbd5e1", skin: "#f3cba8", hair: "#3b2314", hp: 122, speed: 225, reach: 126, powerMult: 1.20, weak: "Air kicks" }
+        { id: "spear", name: "War-Spear Vanguard", weapon: "Sula Lance (Mid)", color: "#dc2626", trim: "#f59e0b", skin: "#f1c29b", hair: "#1f130d", hp: 115, speed: 245, reach: 142, powerMult: 1.15, weak: "Close rushers" },
+        { id: "storm", name: "Sky-Bolt Warden", weapon: "Arc Gauntlets (Shock)", color: "#0284c7", trim: "#7dd3fc", skin: "#f5cfa8", hair: "#0f172a", hp: 100, speed: 275, reach: 116, powerMult: 1.25, weak: "Heavy blocks" },
+        { id: "sage",  name: "Scribe-Sage", weapon: "Scroll Staff (Zone)", color: "#eab308", trim: "#fef3c7", skin: "#e6b38a", hair: "#1c1917", hp: 105, speed: 235, reach: 145, powerMult: 1.10, weak: "Fast flanks" },
+        { id: "thief", name: "Night Thief", weapon: "Twin Blades (Fast)", color: "#6b21a8", trim: "#c084fc", skin: "#d9a480", hair: "#09090b", hp: 92,  speed: 330, reach: 98,  powerMult: 1.05, weak: "Long reach" },
+        { id: "kick",  name: "Pitch Striker", weapon: "Strike Ball (Bounce)", color: "#16a34a", trim: "#ffffff", skin: "#e5b088", hair: "#291810", hp: 108, speed: 295, reach: 152, powerMult: 1.12, weak: "Low crouch" },
+        { id: "rink",  name: "Rink Enforcer", weapon: "Carbon Stick (Slap)", color: "#e11d48", trim: "#cbd5e1", skin: "#f3cba8", hair: "#3b2314", hp: 122, speed: 225, reach: 130, powerMult: 1.20, weak: "Air kicks" }
       ];
 
       const ARENA_W = 960, ARENA_H = 540, FLOOR_Y = 448, WALL_PAD = 70;
@@ -247,6 +369,7 @@
       const aiPreview = document.getElementById("aiPreview");
       const startMatchBtn = document.getElementById("startMatchBtn");
       const endOverlay = document.getElementById("endOverlay");
+      const audioBtn = document.getElementById("audioBtn");
       const canvas = document.getElementById("arena");
       const ctx = canvas.getContext("2d");
 
@@ -263,6 +386,7 @@
             <div class="meta">HP ${f.hp} • SPD ${f.speed} • Reach ${f.reach}<br>Weakness: ${f.weak}</div>
           `;
           btn.addEventListener("click", () => {
+            AudioEngine.unlock();
             if (picked) selectedIds = selectedIds.filter((x) => x !== f.id);
             else if (selectedIds.length < 3) selectedIds.push(f.id);
             renderDraft();
@@ -285,7 +409,7 @@
           hp: tpl.hp,
           maxHp: tpl.hp,
           ko: false,
-          x: side === "p" ? 260 : ARENA_W - 260,
+          x: side === "p" ? 270 : ARENA_W - 270,
           y: FLOOR_Y,
           vx: 0,
           vy: 0,
@@ -318,10 +442,12 @@
           projectiles: [],
           effects: [],
           shake: 0,
-          aiThink: 0.3,
+          hitstop: 0,
+          aiThink: 0.25,
           ended: false
         };
         endOverlay.classList.add("hidden");
+        AudioEngine.startBgm();
         renderTabs();
         drawArena();
         syncHud();
@@ -338,16 +464,18 @@
         const prev = team[curIdx];
         const next = team[idx];
         next.x = prev.x;
-        next.y = FLOOR_Y - 60;
-        next.vy = -120;
+        next.y = FLOOR_Y - 75;
+        next.vx = side === "p" ? 260 : -260;
+        next.vy = -160;
         next.facing = side === "p" ? 1 : -1;
-        next.atkTimer = 0.28;
-        next.atkMax = 0.28;
+        next.atkTimer = 0.3;
+        next.atkMax = 0.3;
         next.atkKind = "h2";
         next.hitDone = false;
         if (side === "p") match.pActive = idx;
         else match.aiActive = idx;
-        match.effects.push({ type: "ring", x: next.x, y: FLOOR_Y - 60, life: 0.3, maxLife: 0.3, color: next.trim, r: 65 });
+        AudioEngine.sfxTag();
+        match.effects.push({ type: "ring", x: next.x, y: FLOOR_Y - 60, life: 0.32, maxLife: 0.32, color: next.trim, r: 72 });
         renderTabs();
       }
 
@@ -370,6 +498,7 @@
 
       function triggerAction(side, act) {
         if (!match || match.ended) return;
+        AudioEngine.unlock();
         const team = side === "p" ? match.pTeam : match.aiTeam;
         const f = team[side === "p" ? match.pActive : match.aiActive];
         if (!f || f.ko || f.hurtTimer > 0) return;
@@ -377,71 +506,89 @@
         if (act === "h1" || act === "h2" || act === "l1" || act === "l2") {
           if (f.atkTimer > 0) return;
           f.atkKind = act;
-          f.atkMax = act === "h2" || act === "l2" ? 0.36 : 0.24;
+          f.atkMax = act === "h2" || act === "l2" ? 0.34 : 0.22;
           f.atkTimer = f.atkMax;
           f.hitDone = false;
 
+          // Real fighting lunge & kick step
+          const lunge = act === "h2" ? 260 : act === "l2" ? 220 : act === "l1" ? 190 : 150;
+          f.vx = f.facing * lunge;
+          if (act === "l2" && f.y >= FLOOR_Y - 1) f.vy = -210;
+
+          AudioEngine.sfxWhiff(act === "h2" || act === "l2");
+
           if (act === "h2") {
-            match.effects.push({ type: "slash", x: f.x + f.facing * 52, y: f.y - 84, facing: f.facing, life: 0.22, maxLife: 0.22, color: f.trim });
+            match.effects.push({ type: "slash", x: f.x + f.facing * 64, y: f.y - 84, facing: f.facing, life: 0.22, maxLife: 0.22, color: f.trim });
           } else if (act === "l1") {
-            match.effects.push({ type: "dust", x: f.x + f.facing * 64, y: f.y - 14, facing: f.facing, life: 0.22, maxLife: 0.22, color: "#e2e8f0" });
+            match.effects.push({ type: "dust", x: f.x + f.facing * 66, y: f.y - 12, facing: f.facing, life: 0.22, maxLife: 0.22, color: "#e2e8f0" });
           } else if (act === "l2") {
-            match.effects.push({ type: "kickarc", x: f.x + f.facing * 54, y: f.y - 78, facing: f.facing, life: 0.25, maxLife: 0.25, color: "#fde047" });
+            match.effects.push({ type: "kickarc", x: f.x + f.facing * 62, y: f.y - 82, facing: f.facing, life: 0.25, maxLife: 0.25, color: "#fde047" });
           }
 
           if (f.id === "kick" && act === "h2") {
             match.projectiles.push({
-              side, kind: "ball", x: f.x + f.facing * 55, y: f.y - 52,
-              vx: f.facing * 520, r: 16, dmg: 14 * f.powerMult, life: 1.0, color: "#22c55e"
+              side, kind: "ball", x: f.x + f.facing * 58, y: f.y - 54,
+              vx: f.facing * 560, r: 17, dmg: 15 * f.powerMult, life: 1.05, color: "#22c55e"
             });
           }
         } else if (act === "p1" && f.pwrClock >= 5) {
           f.pwrClock -= 5;
-          spawnPower(f, "p1", 22, 480);
+          spawnPower(f, "p1", 22, 500);
         } else if (act === "p2" && f.pwrClock >= 10) {
           f.pwrClock -= 10;
-          spawnPower(f, "p2", 36, 580);
+          spawnPower(f, "p2", 36, 600);
         } else if (act === "p3" && f.pwrClock >= 15) {
           f.pwrClock -= 15;
-          spawnPower(f, "p3", 54, 680);
+          spawnPower(f, "p3", 54, 700);
         }
       }
 
       function spawnPower(f, kind, baseDmg, speed) {
         f.atkKind = kind;
-        f.atkMax = 0.44;
-        f.atkTimer = 0.44;
-        if (kind === "p3") match.shake = 0.28;
-        match.effects.push({ type: "ring", x: f.x, y: f.y - 70, life: 0.32, maxLife: 0.32, color: f.trim, r: kind === "p3" ? 110 : 65 });
+        f.atkMax = 0.42;
+        f.atkTimer = 0.42;
+        f.vx = -f.facing * 120;
+        AudioEngine.sfxPower(kind);
+        if (kind === "p3") { match.shake = 0.32; match.hitstop = 0.08; }
+        match.effects.push({ type: "ring", x: f.x, y: f.y - 72, life: 0.34, maxLife: 0.34, color: f.trim, r: kind === "p3" ? 120 : 72 });
         match.projectiles.push({
           side: f.side,
           kind,
-          x: f.x + f.facing * 55,
+          x: f.x + f.facing * 56,
           y: f.y - 78,
           vx: f.facing * speed,
-          r: kind === "p3" ? 42 : kind === "p2" ? 27 : 18,
+          r: kind === "p3" ? 44 : kind === "p2" ? 28 : 19,
           dmg: baseDmg * f.powerMult,
           life: 1.5,
           color: kind === "p3" ? "#f97316" : kind === "p2" ? "#a855f7" : f.trim
         });
       }
 
-      function applyHit(attacker, defender, dmg, isLeg, isHigh) {
+      function applyHit(attacker, defender, dmg, isLeg, isHigh, kind) {
         if (defender.blocking && !isLeg) {
           dmg *= 0.2;
-          defender.x += attacker.facing * 24;
-          match.effects.push({ type: "ring", x: defender.x - attacker.facing * 12, y: defender.y - 76, life: 0.16, maxLife: 0.16, color: "#38bdf8", r: 42 });
+          defender.vx = attacker.facing * 190;
+          AudioEngine.sfxBlock();
+          match.effects.push({ type: "ring", x: defender.x - attacker.facing * 14, y: defender.y - 76, life: 0.16, maxLife: 0.16, color: "#38bdf8", r: 44 });
         } else {
-          defender.hurtTimer = 0.22;
-          defender.x += attacker.facing * (isHigh ? 54 : 34);
-          if (isHigh) match.shake = Math.max(match.shake, 0.12);
-          match.effects.push({ type: "hit", x: defender.x, y: defender.y - (isLeg ? 32 : 82), life: 0.2, maxLife: 0.2, color: "#fef08a", label: `-${Math.round(dmg)}` });
+          defender.hurtTimer = 0.26;
+          defender.vx = attacker.facing * (isHigh ? 360 : 230);
+          if (isHigh) defender.vy = -140;
+          match.hitstop = isHigh ? 0.075 : 0.04;
+          match.shake = Math.max(match.shake, isHigh ? 0.2 : 0.1);
+          AudioEngine.sfxHit(kind);
+          match.effects.push({ type: "spark", x: defender.x - attacker.facing * 10, y: defender.y - (isLeg ? 36 : 84), life: 0.2, maxLife: 0.2, color: "#fef08a" });
+          match.effects.push({ type: "hit", x: defender.x, y: defender.y - (isLeg ? 58 : 112), life: 0.32, maxLife: 0.32, color: "#fde047", label: `-${Math.round(dmg)}` });
         }
         defender.hp = Math.max(0, defender.hp - dmg);
 
         if (defender.hp <= 0 && !defender.ko) {
           defender.ko = true;
-          match.shake = 0.25;
+          defender.vx = attacker.facing * 420;
+          defender.vy = -260;
+          match.shake = 0.35;
+          match.hitstop = 0.1;
+          AudioEngine.sfxKo();
           const team = defender.side === "p" ? match.pTeam : match.aiTeam;
           const nextIdx = team.findIndex((t) => !t.ko);
           if (nextIdx !== -1) {
@@ -461,15 +608,13 @@
         const dist = Math.abs(p.x - ai.x);
         ai.blocking = false;
         ai.crouching = false;
-        ai.vx = 0;
 
-        if (dist > ai.reach * 0.85) {
-          ai.vx = ai.facing * ai.speed * 0.72;
-          ai.x += ai.vx * dt;
+        if (dist > ai.reach * 0.85 && ai.hurtTimer <= 0) {
+          ai.vx = ai.facing * ai.speed * 0.78;
         } else {
           match.aiThink -= dt;
           if (match.aiThink <= 0) {
-            match.aiThink = 0.38 + Math.random() * 0.45;
+            match.aiThink = 0.34 + Math.random() * 0.42;
             if (ai.pwrClock >= 15) triggerAction("ai", "p3");
             else if (ai.pwrClock >= 10) triggerAction("ai", "p2");
             else if (ai.pwrClock >= 5) triggerAction("ai", "p1");
@@ -485,7 +630,7 @@
         }
       }
 
-      function updateSideInput(dt) {
+      function updateSideInput() {
         const p = match.pTeam[match.pActive];
         const ai = match.aiTeam[match.aiActive];
         if (!p || p.ko) return;
@@ -498,25 +643,28 @@
 
         p.blocking = Boolean(block && p.y >= FLOOR_Y - 1);
         p.crouching = Boolean(down && p.y >= FLOOR_Y - 1 && !p.blocking);
-        p.vx = 0;
 
-        if (!p.blocking && p.hurtTimer <= 0) {
-          if (left) { p.vx = -p.speed; p.x += p.vx * dt; }
-          if (right) { p.vx = p.speed; p.x += p.vx * dt; }
-          if (up && p.y >= FLOOR_Y - 1) p.vy = -650;
+        if (!p.blocking && p.hurtTimer <= 0 && p.atkTimer <= 0) {
+          if (left) p.vx = -p.speed;
+          else if (right) p.vx = p.speed;
+          if (up && p.y >= FLOOR_Y - 1) p.vy = -660;
         }
         p.facing = ai && ai.x < p.x ? -1 : 1;
       }
 
       function stepPhysics(f, dt) {
-        if (!f || f.ko) return;
-        f.vy += 1600 * dt;
+        if (!f) return;
+        f.vy += 1650 * dt;
         f.y += f.vy * dt;
+        f.x += f.vx * dt;
+        f.vx *= Math.pow(0.015, dt);
         if (f.y > FLOOR_Y) { f.y = FLOOR_Y; f.vy = 0; }
         f.x = Math.max(WALL_PAD, Math.min(ARENA_W - WALL_PAD, f.x));
-        f.pwrClock = Math.min(15, f.pwrClock + dt);
-        if (Math.abs(f.vx) > 10 && f.y >= FLOOR_Y - 1) f.walkPhase += dt * 11;
-        else f.walkPhase += dt * 2.5;
+        if (!f.ko) {
+          f.pwrClock = Math.min(15, f.pwrClock + dt);
+          if (Math.abs(f.vx) > 25 && f.y >= FLOOR_Y - 1) f.walkPhase += dt * 12;
+          else f.walkPhase += dt * 2.5;
+        }
         if (f.hurtTimer > 0) f.hurtTimer = Math.max(0, f.hurtTimer - dt);
         if (f.atkTimer > 0) f.atkTimer = Math.max(0, f.atkTimer - dt);
       }
@@ -526,13 +674,13 @@
         if (["p1", "p2", "p3"].includes(atk.atkKind)) return;
         const dist = (def.x - atk.x) * atk.facing;
         const dy = Math.abs(def.y - atk.y);
-        const reach = atk.atkKind === "h1" ? 90 : atk.atkKind === "l1" ? 105 : atk.atkKind === "l2" ? 115 : atk.reach;
-        if (dist > -10 && dist < reach && dy < 90) {
+        const reach = atk.atkKind === "h1" ? 96 : atk.atkKind === "l1" ? 112 : atk.atkKind === "l2" ? 122 : atk.reach;
+        if (dist > -14 && dist < reach && dy < 95) {
           atk.hitDone = true;
           const isLeg = atk.atkKind === "l1" || atk.atkKind === "l2";
           const isHigh = atk.atkKind === "h2" || atk.atkKind === "l2";
-          const base = atk.atkKind === "h2" ? 16 : atk.atkKind === "l2" ? 14 : atk.atkKind === "l1" ? 11 : 8;
-          applyHit(atk, def, base * atk.powerMult, isLeg, isHigh);
+          const base = atk.atkKind === "h2" ? 17 : atk.atkKind === "l2" ? 15 : atk.atkKind === "l1" ? 12 : 9;
+          applyHit(atk, def, base * atk.powerMult, isLeg, isHigh, atk.atkKind);
         }
       }
 
@@ -550,11 +698,15 @@
         const btnEl = document.getElementById("endActionBtn");
 
         if (match.pWins === 2 || match.aiWins === 2) {
-          titleEl.textContent = match.pWins === 2 ? "Match Victory!" : "AI Wins Match";
+          const isWin = match.pWins === 2;
+          AudioEngine.playVictory(isWin);
+          titleEl.textContent = isWin ? "Match Victory!" : "AI Wins Match";
           descEl.textContent = `${reason} Final score: You ${match.pWins} – ${match.aiWins} AI.`;
           btnEl.textContent = "Back to Fighter Select";
           btnEl.onclick = () => { endOverlay.classList.add("hidden"); showDraft(); };
         } else {
+          if (pWonRound) AudioEngine.playVictory(false);
+          else AudioEngine.stopBgm();
           titleEl.textContent = pWonRound ? "You Took the Round!" : "AI Took the Round";
           descEl.textContent = `${reason} Rounds: You ${match.pWins} – ${match.aiWins} AI.`;
           btnEl.textContent = `Start Round ${match.round + 1}`;
@@ -569,37 +721,41 @@
         lastTs = ts;
 
         if (!match.ended) {
-          match.timeLeft = Math.max(0, match.timeLeft - dt);
-          if (match.shake > 0) match.shake = Math.max(0, match.shake - dt);
-          updateSideInput(dt);
-          updateAi(dt);
+          if (match.hitstop > 0) {
+            match.hitstop = Math.max(0, match.hitstop - dt);
+          } else {
+            match.timeLeft = Math.max(0, match.timeLeft - dt);
+            if (match.shake > 0) match.shake = Math.max(0, match.shake - dt);
+            updateSideInput();
+            updateAi(dt);
 
-          match.pTeam.forEach((f) => stepPhysics(f, dt));
-          match.aiTeam.forEach((f) => stepPhysics(f, dt));
+            match.pTeam.forEach((f) => stepPhysics(f, dt));
+            match.aiTeam.forEach((f) => stepPhysics(f, dt));
 
-          checkMelee(match.pTeam[match.pActive], match.aiTeam[match.aiActive]);
-          checkMelee(match.aiTeam[match.aiActive], match.pTeam[match.pActive]);
+            checkMelee(match.pTeam[match.pActive], match.aiTeam[match.aiActive]);
+            checkMelee(match.aiTeam[match.aiActive], match.pTeam[match.pActive]);
 
-          match.projectiles = match.projectiles.filter((pr) => {
-            pr.x += pr.vx * dt;
-            pr.life -= dt;
-            const target = pr.side === "p" ? match.aiTeam[match.aiActive] : match.pTeam[match.pActive];
-            const src = pr.side === "p" ? match.pTeam[match.pActive] : match.aiTeam[match.aiActive];
-            if (target && !target.ko && Math.hypot(pr.x - target.x, pr.y - (target.y - 68)) < pr.r + 38) {
-              applyHit(src, target, pr.dmg, false, pr.kind === "p3" || pr.kind === "p2");
-              return false;
+            match.projectiles = match.projectiles.filter((pr) => {
+              pr.x += pr.vx * dt;
+              pr.life -= dt;
+              const target = pr.side === "p" ? match.aiTeam[match.aiActive] : match.pTeam[match.pActive];
+              const src = pr.side === "p" ? match.pTeam[match.pActive] : match.aiTeam[match.aiActive];
+              if (target && !target.ko && Math.hypot(pr.x - target.x, pr.y - (target.y - 68)) < pr.r + 38) {
+                applyHit(src, target, pr.dmg, false, pr.kind === "p3" || pr.kind === "p2", pr.kind);
+                return false;
+              }
+              return pr.life > 0 && pr.x > -60 && pr.x < ARENA_W + 60;
+            });
+
+            match.effects = match.effects.filter((ef) => (ef.life -= dt) > 0);
+
+            const pKo = match.pTeam.filter((t) => t.ko).length;
+            const aiKo = match.aiTeam.filter((t) => t.ko).length;
+            if (pKo === 3 || aiKo === 3) {
+              finishRound(aiKo === 3 ? "All 3 AI fighters knocked out!" : "All 3 of your fighters knocked out!");
+            } else if (match.timeLeft <= 0) {
+              finishRound("60-second timer expired.");
             }
-            return pr.life > 0 && pr.x > -60 && pr.x < ARENA_W + 60;
-          });
-
-          match.effects = match.effects.filter((ef) => (ef.life -= dt) > 0);
-
-          const pKo = match.pTeam.filter((t) => t.ko).length;
-          const aiKo = match.aiTeam.filter((t) => t.ko).length;
-          if (pKo === 3 || aiKo === 3) {
-            finishRound(aiKo === 3 ? "All 3 AI fighters knocked out!" : "All 3 of your fighters knocked out!");
-          } else if (match.timeLeft <= 0) {
-            finishRound("60-second timer expired.");
           }
         }
 
@@ -610,7 +766,7 @@
 
       function drawAnimeWeapon(f) {
         const atkActive = f.atkTimer > 0 && f.atkKind === "h2";
-        const rot = atkActive ? 0.65 : -0.35;
+        const rot = atkActive ? 0.85 : -0.35;
         ctx.save();
         ctx.rotate(rot);
 
@@ -652,7 +808,7 @@
         ctx.save();
         ctx.translate(f.x, f.y);
         if (isBench) ctx.globalAlpha = f.ko ? 0.14 : 0.42;
-        else if (f.ko) ctx.globalAlpha = 0.25;
+        else if (f.ko) ctx.globalAlpha = 0.55;
 
         ctx.fillStyle = "rgba(0,0,0,0.45)";
         ctx.beginPath(); ctx.ellipse(0, 4, 34 * scale, 8 * scale, 0, 0, Math.PI * 2); ctx.fill();
@@ -663,8 +819,14 @@
         }
 
         ctx.scale(f.facing * scale, scale);
+        if (f.ko) {
+          ctx.translate(0, -14);
+          ctx.rotate(-1.35);
+        } else if (f.hurtTimer > 0) {
+          ctx.rotate(-0.26);
+        }
 
-        const moving = Math.abs(f.vx) > 10 && f.y >= FLOOR_Y - 1;
+        const moving = Math.abs(f.vx) > 25 && f.y >= FLOOR_Y - 1;
         const swing = moving ? Math.sin(f.walkPhase) * 16 : Math.sin(f.walkPhase) * 3;
         const bob = Math.abs(Math.sin(f.walkPhase)) * (moving ? 5 : 2);
         const crouchDrop = f.crouching ? 24 : 0;
@@ -702,11 +864,11 @@
         ctx.beginPath();
         ctx.moveTo(6, hipY);
         if (lowKick) {
-          ctx.lineTo(36, hipY + 16);
-          ctx.lineTo(74, -8);
+          ctx.lineTo(38, hipY + 18);
+          ctx.lineTo(84, -6);
         } else if (highKick) {
-          ctx.lineTo(34, hipY - 12);
-          ctx.lineTo(68, shoulderY - 12);
+          ctx.lineTo(38, hipY - 14);
+          ctx.lineTo(78, shoulderY - 16);
         } else {
           ctx.lineTo(14 + swing * 0.5, hipY + 22);
           ctx.lineTo(18 + swing, 0);
@@ -717,9 +879,9 @@
         if (!lowKick && !highKick) {
           ctx.fillRect(10 + swing, -8, 16, 8);
         } else {
-          const bx = lowKick ? 68 : 62;
-          const by = lowKick ? -14 : shoulderY - 18;
-          ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI * 2); ctx.fill();
+          const bx = lowKick ? 78 : 72;
+          const by = lowKick ? -12 : shoulderY - 20;
+          ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
         }
 
         ctx.fillStyle = bodyFlash ? "#fff" : f.color;
@@ -729,15 +891,11 @@
 
         ctx.fillStyle = f.trim;
         ctx.fillRect(-14, shoulderY + 14, 28, 6);
-        if (f.id === "sage") {
-          ctx.fillRect(-15, hipY - 6, 30, 14);
-        }
+        if (f.id === "sage") ctx.fillRect(-15, hipY - 6, 30, 14);
 
         ctx.fillStyle = f.skin;
         ctx.fillRect(-5, shoulderY - 8, 10, 10);
-        ctx.beginPath();
-        ctx.arc(0, headY, 19, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(0, headY, 19, 0, Math.PI * 2); ctx.fill();
 
         ctx.fillStyle = f.hair;
         if (f.id === "thief") {
@@ -755,40 +913,29 @@
           ctx.beginPath(); ctx.arc(-10, headY - 22, 9, 0, Math.PI * 2); ctx.fill();
         } else {
           ctx.beginPath();
-          ctx.moveTo(-20, headY - 2);
-          ctx.lineTo(-24, headY - 16);
-          ctx.lineTo(-10, headY - 12);
-          ctx.lineTo(-2, headY - 26);
-          ctx.lineTo(8, headY - 15);
-          ctx.lineTo(20, headY - 20);
-          ctx.lineTo(18, headY - 4);
-          ctx.closePath();
-          ctx.fill();
+          ctx.moveTo(-20, headY - 2); ctx.lineTo(-24, headY - 16); ctx.lineTo(-10, headY - 12);
+          ctx.lineTo(-2, headY - 26); ctx.lineTo(8, headY - 15); ctx.lineTo(20, headY - 20);
+          ctx.lineTo(18, headY - 4); ctx.closePath(); ctx.fill();
         }
 
         ctx.fillStyle = f.id === "thief" ? "#e879f9" : "#ffffff";
         ctx.fillRect(4, headY - 5, 9, 6);
         ctx.fillStyle = f.id === "thief" ? "#f0abfc" : "#0f172a";
         ctx.fillRect(8, headY - 4, 4, 5);
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.moveTo(3, headY - 7); ctx.lineTo(14, headY - 5); ctx.stroke();
 
         ctx.save();
         ctx.translate(6, shoulderY + 12);
-        const armAngle = punch ? 0 : wSlash ? 0.3 : f.blocking ? -1.1 : 0.25;
+        const armAngle = punch ? 0 : wSlash ? 0.5 : f.blocking ? -1.1 : 0.25;
         ctx.rotate(armAngle);
         ctx.strokeStyle = bodyFlash ? "#fff" : f.skin;
-        ctx.lineWidth = 9;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(punch ? 50 : 28, punch ? -2 : 8);
-        ctx.stroke();
+        ctx.lineWidth = 9; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(punch ? 56 : 28, punch ? -2 : 8); ctx.stroke();
 
         if (punch) {
           ctx.fillStyle = "#fef08a";
-          ctx.beginPath(); ctx.arc(54, -2, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(60, -2, 12, 0, Math.PI * 2); ctx.fill();
         } else {
           ctx.translate(28, 8);
           drawAnimeWeapon(f);
@@ -796,11 +943,8 @@
         ctx.restore();
 
         if (f.blocking) {
-          ctx.strokeStyle = "#38bdf8";
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.arc(28, shoulderY + 28, 42, -1.0, 1.0);
-          ctx.stroke();
+          ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(28, shoulderY + 28, 42, -1.0, 1.0); ctx.stroke();
         }
 
         ctx.restore();
@@ -816,7 +960,7 @@
       function drawArena() {
         ctx.save();
         if (match && match.shake > 0) {
-          const mag = match.shake * 32;
+          const mag = match.shake * 36;
           ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
         }
 
@@ -828,14 +972,11 @@
         ctx.fillRect(0, 0, ARENA_W, FLOOR_Y);
 
         ctx.fillStyle = "rgba(15, 29, 48, 0.7)";
-        for (let px = 120; px < ARENA_W; px += 240) {
-          ctx.fillRect(px, 110, 34, FLOOR_Y - 110);
-        }
+        for (let px = 120; px < ARENA_W; px += 240) ctx.fillRect(px, 110, 34, FLOOR_Y - 110);
 
         ctx.fillStyle = "#1c314d";
         ctx.fillRect(0, FLOOR_Y, ARENA_W, ARENA_H - FLOOR_Y);
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(0, FLOOR_Y); ctx.lineTo(ARENA_W, FLOOR_Y); ctx.stroke();
 
         if (!match) { ctx.restore(); return; }
@@ -843,16 +984,12 @@
         let pSlot = 0;
         match.pTeam.forEach((f, i) => {
           if (i === match.pActive) return;
-          const bx = 56 + pSlot * 62;
-          pSlot++;
-          drawAnimeFighter({ ...f, x: bx, y: FLOOR_Y - 40, vx: 0, facing: 1 }, 0.58, true);
+          drawAnimeFighter({ ...f, x: 56 + (pSlot++) * 62, y: FLOOR_Y - 40, vx: 0, facing: 1 }, 0.58, true);
         });
         let aSlot = 0;
         match.aiTeam.forEach((f, i) => {
           if (i === match.aiActive) return;
-          const bx = ARENA_W - 56 - aSlot * 62;
-          aSlot++;
-          drawAnimeFighter({ ...f, x: bx, y: FLOOR_Y - 40, vx: 0, facing: -1 }, 0.58, true);
+          drawAnimeFighter({ ...f, x: ARENA_W - 56 - (aSlot++) * 62, y: FLOOR_Y - 40, vx: 0, facing: -1 }, 0.58, true);
         });
 
         drawAnimeFighter(match.pTeam[match.pActive], 1.0, false);
@@ -860,8 +997,7 @@
 
         match.projectiles.forEach((pr) => {
           ctx.save();
-          ctx.shadowColor = pr.color;
-          ctx.shadowBlur = 18;
+          ctx.shadowColor = pr.color; ctx.shadowBlur = 20;
           ctx.fillStyle = pr.color;
           ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#ffffff";
@@ -874,29 +1010,31 @@
           ctx.save();
           ctx.globalAlpha = Math.max(0, t);
           if (ef.type === "slash") {
-            ctx.strokeStyle = ef.color;
-            ctx.lineWidth = 10 * t;
-            ctx.beginPath();
-            ctx.arc(ef.x, ef.y, 58, ef.facing > 0 ? -1.1 : 2.0, ef.facing > 0 ? 1.1 : 4.2);
-            ctx.stroke();
+            ctx.strokeStyle = ef.color; ctx.lineWidth = 12 * t;
+            ctx.beginPath(); ctx.arc(ef.x, ef.y, 62, ef.facing > 0 ? -1.2 : 1.9, ef.facing > 0 ? 1.2 : 4.3); ctx.stroke();
           } else if (ef.type === "kickarc") {
-            ctx.strokeStyle = ef.color;
-            ctx.lineWidth = 9 * t;
-            ctx.beginPath();
-            ctx.arc(ef.x, ef.y, 54, ef.facing > 0 ? -1.5 : 1.7, ef.facing > 0 ? 0.5 : 3.7);
-            ctx.stroke();
+            ctx.strokeStyle = ef.color; ctx.lineWidth = 10 * t;
+            ctx.beginPath(); ctx.arc(ef.x, ef.y, 58, ef.facing > 0 ? -1.6 : 1.5, ef.facing > 0 ? 0.6 : 3.7); ctx.stroke();
           } else if (ef.type === "dust") {
             ctx.fillStyle = ef.color;
-            ctx.beginPath(); ctx.ellipse(ef.x, ef.y, 44 * (1.2 - t), 12, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(ef.x, ef.y, 48 * (1.2 - t), 13, 0, 0, Math.PI * 2); ctx.fill();
           } else if (ef.type === "ring") {
-            ctx.strokeStyle = ef.color;
-            ctx.lineWidth = 5 * t;
+            ctx.strokeStyle = ef.color; ctx.lineWidth = 6 * t;
             ctx.beginPath(); ctx.arc(ef.x, ef.y, ef.r * (1.3 - t), 0, Math.PI * 2); ctx.stroke();
+          } else if (ef.type === "spark") {
+            ctx.strokeStyle = ef.color; ctx.lineWidth = 4;
+            for (let k = 0; k < 6; k++) {
+              const ang = (k * Math.PI) / 3 + (1 - t);
+              ctx.beginPath();
+              ctx.moveTo(ef.x, ef.y);
+              ctx.lineTo(ef.x + Math.cos(ang) * 42 * (1.4 - t), ef.y + Math.sin(ang) * 42 * (1.4 - t));
+              ctx.stroke();
+            }
           } else if (ef.type === "hit") {
             ctx.fillStyle = ef.color;
             ctx.font = "900 26px -apple-system, sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText(ef.label, ef.x, ef.y - (1 - t) * 40);
+            ctx.fillText(ef.label, ef.x, ef.y - (1 - t) * 44);
           }
           ctx.restore();
         });
@@ -934,6 +1072,7 @@
 
       function showDraft() {
         cancelAnimationFrame(rafId);
+        AudioEngine.stopBgm();
         match = null;
         draftScreen.classList.remove("hidden");
         matchScreen.classList.add("hidden");
@@ -941,13 +1080,21 @@
         renderDraft();
       }
 
+      audioBtn.addEventListener("click", () => {
+        const muted = AudioEngine.toggleMute();
+        audioBtn.textContent = muted ? "Sound: OFF" : "Sound: ON";
+        if (!muted && match && !match.ended) AudioEngine.startBgm();
+      });
+
       document.getElementById("autoPickBtn").addEventListener("click", () => {
+        AudioEngine.unlock();
         selectedIds = ROSTER.slice(0, 3).map((r) => r.id);
         renderDraft();
       });
 
       startMatchBtn.addEventListener("click", () => {
         if (selectedIds.length !== 3) return;
+        AudioEngine.unlock();
         draftScreen.classList.add("hidden");
         matchScreen.classList.remove("hidden");
         document.getElementById("headerSub").textContent = "Tap fighter tabs or press 1/2/3 to Tag";
@@ -967,6 +1114,7 @@
         const act = btn.dataset.ctl;
         const down = (e) => {
           e.preventDefault();
+          AudioEngine.unlock();
           if (["h1", "h2", "l1", "l2", "p1", "p2", "p3"].includes(act)) triggerAction("p", act);
           else touchCtl[act] = true;
         };
