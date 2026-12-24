@@ -236,7 +236,6 @@
         { id: "pitch", name: "Pitch-Ace", ref: "Sports striker", weapon: "Strike Orb", color: 0x16a34a, accent: 0xffffff, hp: 105, speed: 6.6, reach: 3.0, pitch: 1.25, trick: "Orb shot on Weapon hit", lineTag: "Ace subbed in!", lineSp: "Top bins!" }
       ];
 
-      /* ---------------- Voice + Synth Audio ---------------- */
       const AudioSys = (function () {
         let ctx = null, enabled = true, bgmId = null, step = 0, lastSpeakAt = 0;
 
@@ -309,42 +308,48 @@
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0b172a);
 
-      // Wide 2D-like side-view framing in 3D so full bodies + floor + bench are always visible
-      const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 140);
-      camera.position.set(0, 3.2, 24);
-      camera.lookAt(0, 1.5, 0);
-
-      scene.add(new THREE.AmbientLight(0xcbe0f5, 1.35));
+      const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 200);
+      scene.add(new THREE.AmbientLight(0xcbe0f5, 1.4));
       const dirLight = new THREE.DirectionalLight(0xffffff, 1.7);
       dirLight.position.set(4, 14, 12);
       scene.add(dirLight);
-      const rim = new THREE.PointLight(0x38bdf8, 2.5, 40);
+      const rim = new THREE.PointLight(0x38bdf8, 2.5, 50);
       rim.position.set(-8, 6, -3);
       scene.add(rim);
 
       const floor = new THREE.Mesh(
-        new THREE.BoxGeometry(36, 0.8, 10),
+        new THREE.BoxGeometry(44, 0.9, 12),
         new THREE.MeshStandardMaterial({ color: 0x1a2f4e, roughness: 0.55, metalness: 0.2 })
       );
-      floor.position.set(0, -0.4, 0);
+      floor.position.set(0, -0.45, 0);
       scene.add(floor);
 
       const arenaLine = new THREE.Mesh(
-        new THREE.BoxGeometry(32, 0.08, 0.25),
+        new THREE.BoxGeometry(38, 0.08, 0.28),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
       );
-      arenaLine.position.set(0, 0.02, 2.2);
+      arenaLine.position.set(0, 0.03, 2.2);
       scene.add(arenaLine);
 
-      function resizeThree() {
-        const w = mount.clientWidth || 640;
-        const h = mount.clientHeight || 360;
-        camera.aspect = w / h;
+      function fitCamera(midX = 0, spanX = 14) {
+        const w = Math.max(1, mount.clientWidth || 640);
+        const h = Math.max(1, mount.clientHeight || 360);
+        const aspect = w / h;
+        camera.aspect = aspect;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h, false);
+
+        const vFov = THREE.MathUtils.degToRad(camera.fov);
+        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+        const distForWidth = (spanX * 0.56) / Math.tan(hFov / 2);
+        const distForHeight = 5.4 / Math.tan(vFov / 2);
+        const dist = Math.max(16, Math.min(46, Math.max(distForWidth, distForHeight)));
+
+        camera.position.set(midX, 3.6, dist);
+        camera.lookAt(midX, 1.45, 0);
       }
-      window.addEventListener("resize", resizeThree);
-      resizeThree();
+      window.addEventListener("resize", () => fitCamera());
+      fitCamera();
 
       function buildFighterMesh(tpl, isAi) {
         const root = new THREE.Group();
@@ -425,7 +430,6 @@
         projectiles3d.push({ side, mesh, vx: dir * (9.5 + tier * 2.2), tier, radius, life: 2.2 });
       }
 
-      /* ---------------- Game State ---------------- */
       let selectedIds = [];
       let match = null;
       const keys = {}, ctl = {};
@@ -642,9 +646,9 @@
           const isActive = (f.side === "p" && idx === match.pActive) || (f.side === "ai" && idx === match.aiActive);
           if (!isActive) {
             const slot = f.side === "p" ? idx : idx - 3;
-            f.meshObj.root.position.set(f.side === "p" ? -9.5 - slot * 1.9 : 9.5 + slot * 1.9, 0, -2.2);
+            f.meshObj.root.position.set(f.side === "p" ? -10.5 - slot * 2.1 : 10.5 + slot * 2.1, 0, -2.0);
             f.meshObj.root.scale.setScalar(0.68);
-            f.meshObj.rotation?.set?.(0, f.side === "p" ? Math.PI / 2 : -Math.PI / 2, 0);
+            f.meshObj.root.rotation.set(0, f.side === "p" ? Math.PI / 2 : -Math.PI / 2, 0);
             f.meshObj.shield.visible = false;
             f.meshObj.hitFlash.visible = false;
             return;
@@ -654,7 +658,7 @@
           f.x += f.vx * dt;
           f.vx *= Math.pow(0.02, dt);
           if (f.y < 0) { f.y = 0; f.vy = 0; }
-          f.x = Math.max(-8.2, Math.min(8.2, f.x));
+          f.x = Math.max(-9.5, Math.min(9.5, f.x));
           if (!f.ko) {
             f.pwrClock = Math.min(15, f.pwrClock + dt);
             f.guard = Math.min(100, f.guard + (f.blocking ? -6 : 18) * dt);
@@ -672,10 +676,9 @@
           m.hitFlash.visible = f.hurtTimer > 0.08;
         });
 
-        // Smooth camera tracking so both active fighters stay in frame
-        const midX = THREE.MathUtils.clamp((p.x + ai.x) * 0.25, -2.5, 2.5);
-        camera.position.x = THREE.MathUtils.lerp(camera.position.x, midX, 0.12);
-        camera.lookAt(camera.position.x, 1.55, 0);
+        const midX = THREE.MathUtils.clamp((p.x + ai.x) * 0.25, -3.5, 3.5);
+        const spanX = Math.max(16, Math.abs(p.x - ai.x) + 12);
+        fitCamera(midX, spanX);
 
         const checkMelee = (atk, def) => {
           if (!atk || !def || atk.ko || def.ko || atk.atkTimer <= 0 || atk.hitDone) return;
@@ -700,7 +703,7 @@
             applyDamage(src, target, target.maxHp * pct, false, pr.tier);
             scene.remove(pr.mesh); projectiles3d.splice(i, 1); continue;
           }
-          if (pr.life <= 0 || Math.abs(pr.mesh.position.x) > 16) {
+          if (pr.life <= 0 || Math.abs(pr.mesh.position.x) > 18) {
             scene.remove(pr.mesh); projectiles3d.splice(i, 1);
           }
         }
@@ -780,8 +783,10 @@
         if (selectedIds.length !== 3) return;
         draftScreen.classList.add("hidden");
         matchScreen.classList.remove("hidden");
-        resizeThree();
-        startRound(1, 0, 0);
+        requestAnimationFrame(() => {
+          fitCamera();
+          startRound(1, 0, 0);
+        });
       });
       document.getElementById("rosterBtn").addEventListener("click", showDraft);
       document.getElementById("tagBtn").addEventListener("click", () => {
